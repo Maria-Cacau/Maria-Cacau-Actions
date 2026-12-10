@@ -1,0 +1,12 @@
+name: workflow-audit
+
+on:
+  workflow_call:
+
+jobs:
+  audit:
+    permissions:
+      contents: read
+    uses: Kings-Platform/KingsActions/.github/workflows/workflow-audit.yml@v1
+    with:
+      min-severity: high

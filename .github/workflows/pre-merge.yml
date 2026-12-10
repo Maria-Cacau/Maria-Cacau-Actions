@@ -16,6 +16,12 @@ on:
         description: Token da integração do Notion com escrita na base de evidências; sem ele o PR não é preenchido na evidência
         required: false
 
+# One evaluation per PR: events fired together (push + edit, several labels) would
+# otherwise run in parallel and leave duplicate checks on the PR.
+concurrency:
+  group: ${{ github.workflow }}-pre-merge-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   evidence:
     permissions:

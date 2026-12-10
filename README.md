@@ -44,6 +44,32 @@ jobs:
     uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/code-standardize.yml@v2
 ```
 
+### Evidence check
+
+O check `evidence-approved` exige o secret `NOTION_EVIDENCE_TOKEN` no repo consumidor. O gatilho
+`schedule` reavalia os PRs abertos quando o status da evidência muda no Notion, sem novo push.
+
+```yaml
+# ex: Maria-Cacau-App/.github/workflows/evidence-check.yml
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  checks: write
+  pull-requests: read
+  contents: read
+
+jobs:
+  evidence:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/evidence-check.yml@v2
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+```
+
 ## Versionamento
 
 Repositório **trunk-based** — sem branch `develop`, tudo flui direto pra `main` via PR. Releases
@@ -100,5 +126,9 @@ Cada um chama o workflow de mesmo nome do [KingsActions](https://github.com/King
   <tr>
     <td><a href=".github/workflows/pr-release.yml">pr-release</a></td>
     <td>Cria a branch de release, faz o bump de versão e abre o PR pra main.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/evidence-check.yml">evidence-check</a></td>
+    <td>Check de PR que só fica verde quando toda evidência do Notion linkada na seção <code>Evidências</code> da descrição está <code>Aprovada</code>. Label <code>no-evidence</code> dispensa o check; <code>base</code> (opcional) restringe a varredura agendada.</td>
   </tr>
 </table>

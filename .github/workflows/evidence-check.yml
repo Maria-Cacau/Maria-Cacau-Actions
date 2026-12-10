@@ -1,0 +1,30 @@
+name: evidence-check
+
+on:
+  workflow_call:
+    inputs:
+      base:
+        description: "Varre só os PRs abertos com essa branch de destino (vazio = todos)"
+        required: false
+        type: string
+        default: ''
+    secrets:
+      notion-token:
+        description: Token da integração do Notion, somente leitura
+        required: true
+
+jobs:
+  evidence:
+    permissions:
+      checks: write
+      pull-requests: read
+      contents: read
+    uses: Kings-Platform/KingsActions/.github/workflows/evidence-check.yml@v1
+    with:
+      data-source-id: 4328775d-8565-8116-b46a-000bc84f5010
+      section: Evidências
+      approved-status: Aprovada
+      skip-label: no-evidence
+      base: ${{ inputs.base }}
+    secrets:
+      notion-token: ${{ secrets.notion-token }}

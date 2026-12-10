@@ -13,6 +13,6 @@ jobs:
   standardize:
     permissions:
       contents: write
-    uses: Kings-Platform/KingsActions/.github/workflows/code-standardize.yml@v1
+    uses: Kings-Platform/KingsActions/.github/workflows/code-standardize.yml@v2
     with:
       path: ${{ inputs.path }}

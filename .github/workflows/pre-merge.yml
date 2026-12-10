@@ -1,0 +1,43 @@
+name: pre-merge
+
+on:
+  workflow_call:
+    inputs:
+      pr-title:
+        description: "'true' também exige o tipo de release no título do PR (ex.: [KTK-1][MINOR] Título)"
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      notion-token:
+        description: Token da integração do Notion, somente leitura
+        required: true
+      notion-sync-token:
+        description: Token da integração do Notion com escrita na base de evidências; sem ele o PR não é preenchido na evidência
+        required: false
+
+jobs:
+  evidence:
+    permissions:
+      actions: write
+      pull-requests: read
+      contents: read
+    uses: Kings-Platform/KingsActions/.github/workflows/evidence-check.yml@v2
+    with:
+      data-source-id: 4328775d-8565-8116-b46a-000bc84f5010
+      section: Evidências
+      approved-status: Aprovada
+      skip-label: no-evidence
+      require-evidence: 'true'
+      notion-sync: 'true'
+      pr-url-property: PR
+      pr-relation-property: GitHub
+    secrets:
+      notion-token: ${{ secrets.notion-token }}
+      notion-sync-token: ${{ secrets.notion-sync-token }}
+
+  pr-title:
+    if: inputs.pr-title
+    permissions:
+      pull-requests: read
+    uses: Kings-Platform/KingsActions/.github/workflows/pr-title.yml@v2

@@ -19,7 +19,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 
 | Caminho | O que é |
 |---|---|
-| `.github/workflows/` | Wrappers (`on: workflow_call`) que chamam o workflow de mesmo nome do [KingsActions](https://github.com/Kings-Platform/KingsActions) (`@v1`) com os valores da Maria Cacau. O contrato (inputs, outputs) é o que os repos consumidores usam e não muda |
+| `.github/workflows/` | Wrappers (`on: workflow_call`) que chamam o workflow de mesmo nome do [KingsActions](https://github.com/Kings-Platform/KingsActions) (`@v2`) com os valores da Maria Cacau. O contrato (inputs, outputs) é o que os repos consumidores usam e não muda |
 | `.github/workflows/main.yml`, `pr.yml` | CI do próprio repo: release a cada bump do `pyproject.toml` e auditoria dos workflows em todo PR |
 | `zizmor.yml` | Política do zizmor: actions do GitHub e do KingsActions por tag, o resto por hash |
 
@@ -44,31 +44,45 @@ jobs:
     uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/code-standardize.yml@v2
 ```
 
-### Evidence check
+### Pre-merge
 
-O check `evidence-approved` exige o secret `NOTION_EVIDENCE_TOKEN` no repo consumidor. O gatilho
-`schedule` reavalia os PRs abertos quando o status da evidência muda no Notion, sem novo push.
+O `pre-merge` reúne as verificações de PR num só workflow: a evidência do Notion e, opcionalmente,
+o tipo de release no título. O job de evidência exige ao menos uma evidência `Aprovada` na seção
+`Evidências` (a label `no-evidence` dispensa) e, a cada execução, preenche na evidência o link do PR
+(propriedade `PR`) e a relação `GitHub` com a linha do PR na tabela sincronizada. Esse preenchimento
+nunca derruba o job; quem decide é a verificação.
+
+Secrets do repo consumidor: `NOTION_EVIDENCE_TOKEN` (leitura) e `NOTION_EVIDENCE_SYNC_TOKEN`
+(escrita na base de evidências, opcional: sem ele o PR não é preenchido). O `workflow_dispatch`
+reavalia os PRs abertos quando o status da evidência muda no Notion, sem novo push.
 
 ```yaml
-# ex: Maria-Cacau-App/.github/workflows/evidence-check.yml
+# ex: Maria-Cacau-App/.github/workflows/pre-merge.yml
+name: pre-merge
+
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
-  schedule:
-    - cron: '*/15 * * * *'
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled, ready_for_review, converted_to_draft]
   workflow_dispatch:
 
 permissions:
-  checks: write
+  actions: write
   pull-requests: read
   contents: read
 
 jobs:
-  evidence:
-    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/evidence-check.yml@v2
+  pre-merge:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/pre-merge.yml@v2
+    with:
+      pr-title: false
     secrets:
       notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+      notion-sync-token: ${{ secrets.NOTION_EVIDENCE_SYNC_TOKEN }}
 ```
+
+> [!NOTE]
+> O `evidence-check` continua disponível (só a verificação, sem preencher o PR no Notion), mas foi
+> substituído pelo `pre-merge`. Ele agora exige `actions: write` em vez de `checks: write`.
 
 ## Versionamento
 
@@ -96,7 +110,7 @@ de produção — para esses, a validação acontece via
 
 ## Workflows
 
-Cada um chama o workflow de mesmo nome do [KingsActions](https://github.com/Kings-Platform/KingsActions#workflows-and-actions), onde estão os detalhes.
+Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/KingsActions#workflows-and-actions), onde estão os detalhes.
 
 <table>
   <tr>
@@ -128,7 +142,11 @@ Cada um chama o workflow de mesmo nome do [KingsActions](https://github.com/King
     <td>Cria a branch de release, faz o bump de versão e abre o PR pra main.</td>
   </tr>
   <tr>
+    <td><a href=".github/workflows/pre-merge.yml">pre-merge</a></td>
+    <td>Verificações de PR num só workflow: exige evidência do Notion <code>Aprovada</code> na seção <code>Evidências</code> (label <code>no-evidence</code> dispensa), preenche o link do PR e a relação <code>GitHub</code> na evidência e, com <code>pr-title</code>, exige o tipo de release no título.</td>
+  </tr>
+  <tr>
     <td><a href=".github/workflows/evidence-check.yml">evidence-check</a></td>
-    <td>Check de PR que só fica verde quando toda evidência do Notion linkada na seção <code>Evidências</code> da descrição está <code>Aprovada</code>. Label <code>no-evidence</code> dispensa o check; <code>base</code> (opcional) restringe a varredura agendada.</td>
+    <td>Substituído pelo <code>pre-merge</code>. Check de PR que só fica verde quando toda evidência do Notion linkada na seção <code>Evidências</code> da descrição está <code>Aprovada</code>. Label <code>no-evidence</code> dispensa o check; <code>base</code> (opcional) restringe a varredura agendada.</td>
   </tr>
 </table>

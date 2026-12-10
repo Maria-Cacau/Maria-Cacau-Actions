@@ -15,7 +15,7 @@ jobs:
       contents: write
       pull-requests: read
       actions: write
-    uses: Kings-Platform/KingsActions/.github/workflows/app-distribution.yml@v1
+    uses: Kings-Platform/KingsActions/.github/workflows/app-distribution.yml@v2
     with:
       clear-cache: ${{ inputs.clear-cache }}
       tag-prefix: ''

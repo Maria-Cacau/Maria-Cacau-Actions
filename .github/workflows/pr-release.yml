@@ -17,7 +17,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: Kings-Platform/KingsActions/.github/workflows/pr-release.yml@v1
+    uses: Kings-Platform/KingsActions/.github/workflows/pr-release.yml@v2
     with:
       branch: ${{ inputs.branch }}
       bump: ${{ inputs.bump }}

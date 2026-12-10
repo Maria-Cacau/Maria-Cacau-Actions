@@ -15,7 +15,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: read
-    uses: Kings-Platform/KingsActions/.github/workflows/publish-release.yml@v1
+    uses: Kings-Platform/KingsActions/.github/workflows/publish-release.yml@v2
     with:
       tag-prefix: ''
       test-tag-pattern: '{major}.{minor}-Test'

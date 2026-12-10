@@ -5,12 +5,13 @@ on:
     branches: [main]
     paths: ['pyproject.toml']
 
-permissions:
-  contents: write
-  pull-requests: read
+permissions: {}
 
 jobs:
   publish-release:
+    permissions:
+      contents: write
+      pull-requests: read
     uses: ./.github/workflows/publish-release.yml
 
   major-tag-move:
@@ -20,9 +21,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      # Pushes later with the persisted checkout credentials: the major-tag-move step.
+      - uses: actions/checkout@v7  # zizmor: ignore[artipacked]
 
       - name: major-tag-move
-        uses: ./actions/git/major-tag-move
+        uses: Kings-Platform/KingsActions/actions/git/major-tag-move@v1
         with:
           version: ${{ needs.publish-release.outputs.version }}

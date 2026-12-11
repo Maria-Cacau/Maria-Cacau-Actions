@@ -1,0 +1,30 @@
+name: module-release
+
+on:
+  workflow_call:
+    inputs:
+      release-type:
+        description: "major, minor ou patch numa execução manual. Vazio = lê o tipo do commit do merge"
+        type: string
+        default: ''
+    outputs:
+      released:
+        description: "'true' se a release foi feita (ou reaproveitada) e o pacote foi gerado"
+        value: ${{ jobs.module-release.outputs.released }}
+      version:
+        description: Versão publicada (x.y.z)
+        value: ${{ jobs.module-release.outputs.version }}
+      tag:
+        description: Tag da release
+        value: ${{ jobs.module-release.outputs.tag }}
+
+jobs:
+  module-release:
+    permissions:
+      contents: write
+      pull-requests: read
+    uses: Kings-Platform/KingsActions/.github/workflows/python-module-release.yml@v2
+    with:
+      tag-prefix: ''
+      python-version: '3.13'
+      release-type: ${{ inputs.release-type }}

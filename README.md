@@ -11,6 +11,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 
 - [Estrutura](#estrutura)
 - [Como consumir](#como-consumir)
+- [Módulos Python](#módulos-python)
 - [Versionamento](#versionamento)
 - [Validação](#validação)
 - [Workflows](#workflows)
@@ -84,6 +85,171 @@ jobs:
 > O `evidence-check` continua disponível (só a verificação, sem preencher o PR no Notion), mas foi
 > substituído pelo `pre-merge`. Ele agora exige `actions: write` em vez de `checks: write`.
 
+## Módulos Python
+
+Um módulo Python da Maria Cacau (biblioteca publicada no PyPI, como o `MC-DesignSystem`) usa dois
+wrappers daqui: `module-ci` (ruff, testes, build do pacote) e `module-release` (tag, GitHub Release
+e build do pacote). O módulo não usa o `pr-release` nem o `publish-release`: não há `pyproject.toml`
+com versão, a **tag da última release é a fonte da versão** e o tipo vem do título do PR.
+
+| Wrapper | O que faz | Padrões da Maria Cacau |
+|---|---|---|
+| `module-ci` | Compila, roda `ruff check` e `ruff format --check`, os testes e um build do pacote (sem publicar) | ruff e build-check ligados, Python 3.13; `qt`, `install`, `tests-dir`, `artifacts`, `python-versions` e `os` repassados |
+| `module-release` | Lê o tipo do commit do merge (ou `release-type`), cria a tag e a GitHub Release, gera o pacote **a partir da tag** e o envia como artefato `python-dist` | tags sem prefixo (`1.0.0`), Python 3.13; expõe `released`, `version` e `tag` |
+
+Os dois não publicam no PyPI: o *trusted publishing* não funciona dentro de um Reusable Workflow,
+então o job `publish` fica no `release.yml` do próprio módulo.
+
+O `pre-merge` do módulo roda com `pr-title: true`: além da evidência do Notion, o título do PR
+precisa do tipo de release (`[KTK-1][MINOR] Título`, com `MAJOR`, `MINOR`, `PATCH` ou `NONE`).
+É o título que vira o assunto do squash-merge e, por ele, o `module-release` decide a versão.
+Use sempre **squash merge**.
+
+O exemplo abaixo é o `MC-DesignSystem` (pacote `mc-designsystem`, PyQt, então `qt: true`). São os
+cinco arquivos que um módulo precisa, prontos pra copiar:
+
+```yaml
+# MC-DesignSystem/.github/workflows/ci.yml
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/module-ci.yml@v2
+    with:
+      qt: true
+      # install: '.[test]'
+      # tests-dir: tests
+      # artifacts: tests/**/diff_*.png   # enviado só se os testes falharem
+      # python-versions: '["3.13"]'
+      # os: '["ubuntu-latest", "macos-latest"]'
+```
+
+```yaml
+# MC-DesignSystem/.github/workflows/pre-merge.yml
+name: pre-merge
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled, ready_for_review, converted_to_draft]
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  pull-requests: read
+  contents: read
+
+jobs:
+  pre-merge:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/pre-merge.yml@v2
+    with:
+      pr-title: true
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+      notion-sync-token: ${{ secrets.NOTION_EVIDENCE_SYNC_TOKEN }}
+```
+
+```yaml
+# MC-DesignSystem/.github/workflows/release.yml
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release-type:
+        description: Tipo da release numa execução manual (no push, vem do título do PR)
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    permissions:
+      contents: write
+      pull-requests: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/module-release.yml@v2
+    with:
+      release-type: ${{ inputs.release-type }}
+
+  publish:
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          skip-existing: true     # um re-run não pode falhar numa versão que já está no PyPI
+```
+
+```yaml
+# MC-DesignSystem/.github/workflows/workflow-audit.yml
+name: workflow-audit
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-audit:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/workflow-audit.yml@v2
+```
+
+```yaml
+# MC-DesignSystem/zizmor.yml
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        actions/*: ref-pin
+        Kings-Platform/*: ref-pin
+        Maria-Cacau/*: ref-pin
+        "*": hash-pin
+  # actionlint rejeita a sintaxe `$/`, então workflows do próprio repo mantêm o `./`.
+  self-repository:
+    disable: true
+```
+
+O `zizmor.yml` é necessário porque a política padrão do `workflow-audit` só aceita tag móvel
+(`@v2`) para `actions/*` e `Kings-Platform/*`; sem ele, as chamadas a `Maria-Cacau/*` falham
+a auditoria. Os demais repos da Maria Cacau usam o mesmo arquivo.
+
+Antes da primeira release, crie o environment `pypi` no repositório do módulo e cadastre o
+*pending trusted publisher* no PyPI (Account settings, Publishing, GitHub):
+
+| Campo | Valor |
+|---|---|
+| PyPI project name | `mc-designsystem` |
+| Owner | `Maria-Cacau` |
+| Repository name | `MC-DesignSystem` |
+| Workflow name | `release.yml` |
+| Environment name | `pypi` |
+
+> [!NOTE]
+> O `pypa/gh-action-pypi-publish` é de terceiros: fica fixado por hash, como no
+> [KingsActions](https://github.com/Kings-Platform/KingsActions#python-modules), e deve ser
+> atualizado junto com ele.
+
 ## Versionamento
 
 Repositório **trunk-based** — sem branch `develop`, tudo flui direto pra `main` via PR. Releases
@@ -132,6 +298,14 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   <tr>
     <td><a href=".github/workflows/publish-release.yml">publish-release</a></td>
     <td>Valida versão/branch e publica a release — sem etapa de build, pra repos sem app distribuível. Expõe <code>changed</code> e <code>version</code> pra quem chama.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/module-ci.yml">module-ci</a></td>
+    <td>CI de módulo Python: ruff, testes (Qt opcional) e build do pacote sem publicar. Ver <a href="#módulos-python">Módulos Python</a>.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/module-release.yml">module-release</a></td>
+    <td>Release de módulo Python: tag sem prefixo, GitHub Release e pacote gerado da tag (artefato <code>python-dist</code>). Não publica no PyPI; expõe <code>released</code>, <code>version</code> e <code>tag</code> pro job <code>publish</code> do módulo.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/workflow-audit.yml">workflow-audit</a></td>

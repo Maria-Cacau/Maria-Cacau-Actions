@@ -261,15 +261,15 @@ Antes da primeira release, crie o environment `pypi` no repositório do módulo 
 O `MC-Assets` (pacote `maria-cacau-assets`, import `maria_cacau_assets`) guarda as imagens e fontes da Maria Cacau em
 `resources/` e expõe os enums `MCImage` e `MCFont`. Os enums **não são escritos à mão**: o
 `src/maria_cacau_assets/_generated.py` (ignorado pelo git) é gerado a partir de `resources/` pelo
-`generate.py`, que fica na **raiz do próprio módulo**. Assim o comando é o mesmo localmente e no CI.
+`scripts/generate.py` do próprio módulo (input `generator` muda o caminho). Assim o comando é o mesmo localmente e no CI.
 
 ```bash
 pip install fonttools==4.69.1   # versão que o CI usa
-python generate.py --language python   # escreve src/maria_cacau_assets/_generated.py
-python generate.py --json              # imprime o catálogo, neutro de linguagem
+python scripts/generate.py --language python   # escreve src/maria_cacau_assets/_generated.py
+python scripts/generate.py --json              # imprime o catálogo, neutro de linguagem
 ```
 
-Contrato do `generate.py`: `--language <nome>` escreve o código gerado e sai com erro se o catálogo
+Contrato do gerador: `--language <nome>` escreve o código gerado e sai com erro se o catálogo
 for inválido; `--json` imprime o catálogo (opcional pra quem chama). Os workflows não conhecem as
 regras de nome, só chamam o gerador.
 
@@ -284,7 +284,7 @@ regras de nome, só chamam o gerador.
 A geração é um passo explícito, a action [`assets-generate`](actions/assets-generate/action.yml):
 instala o `fonttools` fixado, roda o gerador e, se ele tiver `--json`, grava o catálogo em
 `$RUNNER_TEMP/assets.json` (output `catalog`). Roda a partir do checkout do módulo. Inputs:
-`language` (padrão `python`), `command` (substitui `python generate.py --language <language>`),
+`language` (padrão `python`), `command` (substitui `python <generator> --language <language>`), `generator` (padrão `scripts/generate.py`),
 `python-version` (padrão `3.13`) e `requirements` (padrão `fonttools==4.69.1`; o módulo pode fixar
 a sua). Cada linguagem é uma chamada própria, então uma geração Swift futura roda num job paralelo
 com `language: swift`.
@@ -464,7 +464,7 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/assets-ci.yml">assets-ci</a></td>
-    <td>CI de módulo de assets: confere os arquivos, gera o código com o <code>generate.py</code> do módulo, testa e builda o pacote. Ver <a href="#módulo-de-assets">Módulo de assets</a>.</td>
+    <td>CI de módulo de assets: confere os arquivos, gera o código com o <code>scripts/generate.py</code> do módulo, testa e builda o pacote. Ver <a href="#módulo-de-assets">Módulo de assets</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/assets-release.yml">assets-release</a></td>

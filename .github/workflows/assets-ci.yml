@@ -1,7 +1,7 @@
 name: assets-ci
 
 # Checks an assets module on a pull request: `check` (the asset files) -> `python` (generates the
-# Python code with the module's `generate.py`, runs the tests and builds the package). A `swift` job
+# Python code with the module's `scripts/generate.py`, runs the tests and builds the package). A `swift` job
 # can be added next to `python` later, calling assets-generate with `language: swift`.
 
 on:
@@ -28,7 +28,7 @@ on:
         type: boolean
         default: false
       requirements:
-        description: Pacotes que o gerador (generate.py) precisa, um por linha; vazio usa o padrão do assets-generate
+        description: Pacotes que o gerador (scripts/generate.py) precisa, um por linha; vazio usa o padrão do assets-generate
         type: string
         default: ''
 

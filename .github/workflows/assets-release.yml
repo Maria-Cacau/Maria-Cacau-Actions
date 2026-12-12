@@ -38,7 +38,7 @@ on:
         type: boolean
         default: false
       requirements:
-        description: Pacotes que o gerador (generate.py) precisa, um por linha; vazio usa o padrão do assets-generate
+        description: Pacotes que o gerador (scripts/generate.py) precisa, um por linha; vazio usa o padrão do assets-generate
         type: string
         default: ''
     secrets:

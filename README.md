@@ -218,6 +218,25 @@ da última release e antes da próxima, e o `module-release` ignora essas tags. 
 (`workflow_dispatch`), na branch escolhida. O pacote só sai se a versão do build bater com `X.Y.Z.devN`,
 então a versão tem que vir da tag (hatch-vcs, setuptools-scm).
 
+O input `bump` (`patch`, `minor` ou `major`; padrão `patch`) define como a próxima versão sai da última
+release: `1.2.3` vira `1.2.4`, `1.3.0` ou `2.0.0`. Dev release de uma branch que vai virar major (uma
+épica) usa `bump: major` → `2.0.0-dev.N`. O `app-dev-release` (e o apelido `app-snapshot`) aceita o mesmo input.
+
+Módulo versionado pelo hatch-vcs precisa **ignorar as tags de pre-release**; senão, depois do primeiro
+dev release, todo build seguinte falha com `choosing custom numbers for the .devX distance is not supported`
+(a tag `X.Y.Z-dev.N` vira a tag mais próxima). No `pyproject.toml` do módulo:
+
+```toml
+[tool.hatch.version]
+source = "vcs"
+
+[tool.hatch.version.raw-options]
+git_describe_command = ["git", "describe", "--dirty", "--tags", "--long", "--match", "[0-9]*.[0-9]*.[0-9]*", "--exclude", "*-*"]
+```
+
+O build do próprio dev release fixa a versão com `SETUPTOOLS_SCM_PRETEND_VERSION`, então continua saindo
+`X.Y.Z.devN`.
+
 ```yaml
 # MC-DesignSystem/.github/workflows/dev-release.yml
 name: dev-release

@@ -1,15 +1,15 @@
 name: main
 
-# Delivery graph: ci -> release -> deploy. A version bump in pyproject.toml is the release decision,
-# so there is no release type to read here.
+# Delivery graph: ci -> release -> deploy. The release type travels in the squash commit subject,
+# which is the PR title (`[KTK-1][MINOR] Tipo - Área: texto`), so there is no version file to bump.
 #   ci       workflow-audit on the pushed commit.
-#   release  tags the commit and publishes the GitHub Release of the pyproject.toml version.
+#   release  reads the type from the squash subject first and ends green with released=false when
+#            there is nothing to release; otherwise tags the commit and creates the GitHub Release.
 #   deploy   moves the major tag to the new release.
 
 on:
   push:
     branches: [main]
-    paths: ['pyproject.toml']
 
 # Two merges in a row would otherwise compute the next version from the same latest release.
 # `queue: max` is valid on GitHub but actionlint rejects the key, so only one pending run is kept.
@@ -27,16 +27,62 @@ jobs:
 
   release:
     needs: ci
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: read
-    uses: ./.github/workflows/publish-release.yml
-    secrets:
-      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+    outputs:
+      released: ${{ steps.version.outputs.version != '' }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      # version-bump reads the tags of the checked-out repo.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # On a push, a squash commit from a PR with no type in the subject and no `no-version`
+      # label fails here, so a merge cannot skip its release unnoticed.
+      - id: title
+        name: pr-title-check
+        uses: Kings-Platform/KingsActions/actions/pr-title-check@v2
+        with:
+          title: ${{ github.event.head_commit.message }}
+          sha: ${{ github.sha }}
+          required: 'false'
+
+      # The release is a protected ref: it must be created by the bot.
+      - id: bot
+        if: contains(fromJSON('["major", "minor", "patch"]'), steps.title.outputs.type)
+        uses: Kings-Platform/KingsActions/actions/git/bot-token@v2
+        with:
+          client-id: ${{ vars.KINGS_ACTIONS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+          pull-requests: read
+
+      - id: version
+        name: version-bump
+        if: contains(fromJSON('["major", "minor", "patch"]'), steps.title.outputs.type)
+        uses: Kings-Platform/KingsActions/actions/version-bump@v2
+        with:
+          bump: ${{ steps.title.outputs.type }}
+          tag-prefix: ''
+          sha: ${{ github.sha }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: release-publish
+        if: steps.version.outcome == 'success'
+        uses: Kings-Platform/KingsActions/actions/git/release-publish@v2
+        with:
+          version: ${{ steps.version.outputs.version }}
+          tag-prefix: ''
+          target: ${{ github.sha }}
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
 
   deploy:
     needs: release
-    if: needs.release.outputs.changed == 'true'
+    if: needs.release.outputs.released == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

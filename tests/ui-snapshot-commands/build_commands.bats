@@ -93,7 +93,7 @@ enabled=true"
   assert_success
   assert_file_contains "$GITHUB_OUTPUT" '^pip install -e "\."$'
   run sed -n '/^setup<</,/^EOF_CMD$/p' "$GITHUB_OUTPUT"
-  assert_line --index 3 "fc-list Inter"
+  assert_line --index 4 "fc-list Inter"
 }
 
 @test "empty install omits pip install" {

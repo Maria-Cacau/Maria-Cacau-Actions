@@ -139,6 +139,12 @@ precisa do tipo de release (`[KTK-1][MINOR] Título`, com `MAJOR`, `MINOR`, `PAT
 É o título que vira o assunto do squash-merge e, por ele, o `module-release` decide a versão.
 Use sempre **squash merge**.
 
+Com `dev-dependency-check: true`, o `pre-merge` também reprova o PR cujo alvo é `main` ou `release/*`
+quando o `pyproject.toml` fixa dependência de pré-release (`==1.2.0-dev.3`, `>=2.0.0.dev1`), pra
+nenhuma build de desenvolvimento chegar numa release. `extra-patterns` (regexes, uma por linha) soma
+padrões aos de `-dev` e `.devN`, ex.: `\.charlie`. Desligado por padrão; exige o KingsActions já
+liberado com a action `dev-dependency-check`.
+
 O exemplo abaixo é o `MC-DesignSystem` (pacote `mc-designsystem`, PyQt, então `qt: true`). São os
 cinco arquivos que um módulo precisa, prontos pra copiar:
 
@@ -183,6 +189,8 @@ jobs:
     uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/pre-merge.yml@v2
     with:
       pr-title: true
+      dev-dependency-check: true
+      # extra-patterns: '\.charlie'
     secrets:
       notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
       notion-sync-token: ${{ secrets.NOTION_EVIDENCE_SYNC_TOKEN }}
@@ -699,7 +707,7 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/pre-merge.yml">pre-merge</a></td>
-    <td>Verificações de PR num só workflow: exige evidência do Notion <code>Aprovada</code> na seção <code>Evidências</code> (label <code>no-evidence</code> dispensa), preenche o link do PR e a relação <code>GitHub</code> na evidência e, com <code>pr-title</code>, exige o tipo de release no título.</td>
+    <td>Verificações de PR num só workflow: exige evidência do Notion <code>Aprovada</code> na seção <code>Evidências</code> (label <code>no-evidence</code> dispensa), preenche o link do PR e a relação <code>GitHub</code> na evidência e, com <code>pr-title</code>, exige o tipo de release no título e, com <code>dev-dependency-check</code>, barra dependência de pré-release no <code>pyproject.toml</code> dos PRs para <code>main</code> e <code>release/*</code> (<code>extra-patterns</code> soma padrões).</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/evidence-check.yml">evidence-check</a></td>

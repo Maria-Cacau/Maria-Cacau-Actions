@@ -4,6 +4,7 @@ rules:
       policies:
         actions/*: ref-pin
         Kings-Platform/*: ref-pin
+        Maria-Cacau/*: ref-pin
         "*": hash-pin
   # actionlint rejects the `$/` syntax, so in-repo workflows keep the `./` form.
   self-repository:

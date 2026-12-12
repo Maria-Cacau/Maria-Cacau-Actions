@@ -12,6 +12,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 - [Estrutura](#estrutura)
 - [Como consumir](#como-consumir)
 - [Módulos Python](#módulos-python)
+- [Módulo de assets](#módulo-de-assets)
 - [Escrita como Kings Actions Bot](#escrita-como-kings-actions-bot)
 - [Versionamento](#versionamento)
 - [Validação](#validação)
@@ -22,11 +23,12 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 | Caminho | O que é |
 |---|---|
 | `.github/workflows/` | Wrappers (`on: workflow_call`) que chamam o workflow de mesmo nome do [KingsActions](https://github.com/Kings-Platform/KingsActions) (`@v2`) com os valores da Maria Cacau. O contrato (inputs, outputs) é o que os repos consumidores usam e não muda |
+| `actions/assets-generate/` | Composite Action que roda o gerador do módulo de assets. Ver [Módulo de assets](#módulo-de-assets) |
 | `.github/workflows/main.yml`, `pr.yml` | CI do próprio repo: a cada merge na `main`, `ci` (auditoria dos workflows) → `release` (versão pelo título do PR) → `deploy` (move a tag de major); e, em todo PR, a auditoria dos workflows e o check do título |
 | `zizmor.yml` | Política do zizmor: actions do GitHub e do KingsActions por tag, o resto por hash |
 
-Não há mais actions próprias: as Composite Actions e a lógica de build/release ficam no
-KingsActions. Este repo só define *o que é específico da Maria Cacau*, como plugin `pyqt6`,
+A única action própria é a `assets-generate`: as demais Composite Actions e a lógica de build/release
+ficam no KingsActions. Este repo só define *o que é específico da Maria Cacau*, como plugin `pyqt6`,
 diretório de assets do Nuitka, `tzdata`, tags sem prefixo `v` e o badge laranja.
 
 ## Como consumir
@@ -254,6 +256,111 @@ Antes da primeira release, crie o environment `pypi` no repositório do módulo 
 > [KingsActions](https://github.com/Kings-Platform/KingsActions#python-modules), e deve ser
 > atualizado junto com ele.
 
+## Módulo de assets
+
+O `MC-Assets` (pacote `mc-assets`, import `mc_assets`) guarda as imagens e fontes da Maria Cacau em
+`resources/` e expõe os enums `MCImage` e `MCFont`. Os enums **não são escritos à mão**: o
+`src/mc_assets/_generated.py` (ignorado pelo git) é gerado a partir de `resources/` pelo
+`generate.py`, que fica na **raiz do próprio módulo**. Assim o comando é o mesmo localmente e no CI.
+
+```bash
+pip install fonttools==4.69.1   # versão que o CI usa
+python generate.py --language python   # escreve src/mc_assets/_generated.py
+python generate.py --json              # imprime o catálogo, neutro de linguagem
+```
+
+Contrato do `generate.py`: `--language <nome>` escreve o código gerado e sai com erro se o catálogo
+for inválido; `--json` imprime o catálogo (opcional pra quem chama). Os workflows não conhecem as
+regras de nome, só chamam o gerador.
+
+| Regra do gerador | Detalhe |
+|---|---|
+| Nome do caso | nome do arquivo sem extensão, `kebab-case` → `UPPER_SNAKE` (`icon-home.svg` → `ICON_HOME`) |
+| Colisão de nomes | se dois arquivos têm o mesmo nome e extensões diferentes, a extensão vira sufixo (`LOGO_PNG`, `LOGO_SVG`) |
+| `MCImage` | um caso por arquivo de `resources/assets/` |
+| `MCFont` | um caso por família em `resources/fonts/<família>/` (exatamente um arquivo de fonte por pasta); o nome da família vem do arquivo |
+| Erro | nome que não vira identificador válido, ou dois arquivos no mesmo caso, falha a geração |
+
+A geração é um passo explícito, a action [`assets-generate`](actions/assets-generate/action.yml):
+instala o `fonttools` fixado, roda o gerador e, se ele tiver `--json`, grava o catálogo em
+`$RUNNER_TEMP/assets.json` (output `catalog`). Roda a partir do checkout do módulo. Inputs:
+`language` (padrão `python`), `command` (substitui `python generate.py --language <language>`),
+`python-version` (padrão `3.13`) e `requirements` (padrão `fonttools==4.69.1`; o módulo pode fixar
+a sua). Cada linguagem é uma chamada própria, então uma geração Swift futura roda num job paralelo
+com `language: swift`.
+
+| Workflow | O que faz |
+|---|---|
+| `assets-ci` | Pra PR. `check` (`assets-check` em `resources`: SVG bem formado, nomes em kebab-case, tamanho) → `python` (gera o código, testes e build do pacote sem publicar) |
+| `assets-release` | No push na `main`. `ci` (o `assets-ci`) → `release` (tipo do título do PR; tag sem prefixo e GitHub Release como Kings Actions Bot) → `generate-python` (gera o código da tag, builda o pacote, anexa à Release e envia o artefato `python-dist`). Expõe `released`, `version` e `tag` |
+
+Inputs de ambos: `resources` (padrão `resources`), `python-version`, `install`, `tests-dir`, `qt` e
+`requirements`. O `assets-release` aceita o secret opcional `actions-bot-private-key`.
+
+Como no módulo Python, o `assets-release` não publica no PyPI: o *trusted publishing* não roda em
+Reusable Workflow, então o `deploy` fica no `release.yml` do módulo. O restante (`pre-merge` com
+`pr-title: true`, `workflow-audit`, `zizmor.yml`, environment `pypi` e o *pending trusted publisher*
+com `mc-assets`, `MC-Assets` e `release.yml`) segue [Módulos Python](#módulos-python).
+
+```yaml
+# MC-Assets/.github/workflows/ci.yml
+name: ci
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/assets-ci.yml@v2
+    # with:
+    #   resources: resources
+    #   tests-dir: tests
+```
+
+```yaml
+# MC-Assets/.github/workflows/release.yml
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  release:
+    permissions:
+      contents: write
+      pull-requests: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/assets-release.yml@v2
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+
+  deploy:
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/mc-assets/${{ needs.release.outputs.version }}
+    concurrency:
+      group: pypi-deploy
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          skip-existing: true
+```
+
 ## Versionamento
 
 Repositório **trunk-based** — sem branch `develop`, tudo flui direto pra `main` via PR. Releases
@@ -354,6 +461,14 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   <tr>
     <td><a href=".github/workflows/module-release.yml">module-release</a></td>
     <td>Release de módulo Python: tag sem prefixo, GitHub Release e pacote gerado da tag (artefato <code>python-dist</code>). Não publica no PyPI; expõe <code>released</code>, <code>version</code> e <code>tag</code> pro job <code>publish</code> do módulo.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/assets-ci.yml">assets-ci</a></td>
+    <td>CI de módulo de assets: confere os arquivos, gera o código com o <code>generate.py</code> do módulo, testa e builda o pacote. Ver <a href="#módulo-de-assets">Módulo de assets</a>.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/assets-release.yml">assets-release</a></td>
+    <td>Release de módulo de assets: tag, GitHub Release e pacote Python gerado da tag (artefato <code>python-dist</code>). Não publica no PyPI; expõe <code>released</code>, <code>version</code> e <code>tag</code>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/workflow-audit.yml">workflow-audit</a></td>

@@ -1,0 +1,88 @@
+name: assets-ci
+
+# Checks an assets module on a pull request: `check` (the asset files) -> `python` (generates the
+# Python code with the module's `generate.py`, runs the tests and builds the package). A `swift` job
+# can be added next to `python` later, calling assets-generate with `language: swift`.
+
+on:
+  workflow_call:
+    inputs:
+      resources:
+        description: Pasta dos assets no repo do módulo
+        type: string
+        default: resources
+      python-version:
+        description: Versão do Python
+        type: string
+        default: '3.13'
+      install:
+        description: "Alvo do pip install do projeto (vazio = não instala)"
+        type: string
+        default: '.[test]'
+      tests-dir:
+        description: Pasta dos testes
+        type: string
+        default: tests
+      qt:
+        description: "'true' para testes Qt: bibliotecas do Qt no Linux e plataforma offscreen"
+        type: boolean
+        default: false
+      requirements:
+        description: Pacotes que o gerador (generate.py) precisa, um por linha; vazio usa o padrão do assets-generate
+        type: string
+        default: ''
+
+concurrency:
+  group: assets-ci-${{ github.workflow }}-${{ github.ref }}
+  # Only a PR's newer push replaces a run: on main every merge must finish, or its release is skipped.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: Kings-Platform/KingsActions/actions/assets-check@v2
+        with:
+          root: ${{ inputs.resources }}
+
+  python:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # Full history: the package version comes from git tags (hatch-vcs).
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: assets-generate
+        uses: Maria-Cacau/Maria-Cacau-Actions/actions/assets-generate@v2
+        with:
+          language: python
+          python-version: ${{ inputs.python-version }}
+          requirements: ${{ inputs.requirements }}
+
+      - name: python-unit-test
+        uses: Kings-Platform/KingsActions/actions/python-unit-test@v2
+        with:
+          python-version: ${{ inputs.python-version }}
+          install: ${{ inputs.install }}
+          tests-dir: ${{ inputs.tests-dir }}
+          qt: ${{ inputs.qt }}
+
+      # The generated module is git-ignored: only a build after the generation proves it ships.
+      - name: python-package-build
+        uses: Kings-Platform/KingsActions/actions/python-package-build@v2
+        with:
+          python-version: ${{ inputs.python-version }}
+          artifact-name: ''

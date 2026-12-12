@@ -1,0 +1,33 @@
+name: app-dev-release
+
+on:
+  workflow_call:
+    inputs:
+      clear-cache:
+        description: "'true' pra limpar o cache do Nuitka antes de rodar (rebuild limpo)"
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      actions-bot-private-key:
+        description: Chave privada do GitHub App Kings Actions Bot; sem ela as escritas (push, tag, release, PR) usam o token padrão e esbarram nos rulesets
+        required: false
+
+permissions: {}
+
+jobs:
+  app-dev-release:
+    permissions:
+      contents: write
+      actions: write
+    uses: Kings-Platform/KingsActions/.github/workflows/app-dev-release.yml@v2
+    with:
+      clear-cache: ${{ inputs.clear-cache }}
+      tag-prefix: ''
+      build-args: build
+      plugins: pyqt6
+      console-mode: disable
+      include-data-dir: '{entry}/assets={entry}/assets'
+      include-package-data: tzdata
+    secrets:
+      actions-bot-private-key: ${{ secrets.actions-bot-private-key }}

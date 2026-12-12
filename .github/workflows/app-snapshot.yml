@@ -1,5 +1,7 @@
 name: app-snapshot
 
+# Apelido do app-dev-release (mesmos inputs e secret), mantido até o próximo major.
+
 on:
   workflow_call:
     inputs:
@@ -16,18 +18,12 @@ on:
 permissions: {}
 
 jobs:
-  app-snapshot:
+  app-dev-release:
     permissions:
       contents: write
       actions: write
-    uses: Kings-Platform/KingsActions/.github/workflows/app-snapshot.yml@v2
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-dev-release.yml@v2
     with:
       clear-cache: ${{ inputs.clear-cache }}
-      tag-prefix: ''
-      build-args: build
-      plugins: pyqt6
-      console-mode: disable
-      include-data-dir: '{entry}/assets={entry}/assets'
-      include-package-data: tzdata
     secrets:
       actions-bot-private-key: ${{ secrets.actions-bot-private-key }}

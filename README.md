@@ -258,14 +258,14 @@ Antes da primeira release, crie o environment `pypi` no repositório do módulo 
 
 ## Módulo de assets
 
-O `MC-Assets` (pacote `mc-assets`, import `mc_assets`) guarda as imagens e fontes da Maria Cacau em
+O `MC-Assets` (pacote `mc-resources`, import `mc_resources`) guarda as imagens e fontes da Maria Cacau em
 `resources/` e expõe os enums `MCImage` e `MCFont`. Os enums **não são escritos à mão**: o
-`src/mc_assets/_generated.py` (ignorado pelo git) é gerado a partir de `resources/` pelo
+`src/mc_resources/_generated.py` (ignorado pelo git) é gerado a partir de `resources/` pelo
 `generate.py`, que fica na **raiz do próprio módulo**. Assim o comando é o mesmo localmente e no CI.
 
 ```bash
 pip install fonttools==4.69.1   # versão que o CI usa
-python generate.py --language python   # escreve src/mc_assets/_generated.py
+python generate.py --language python   # escreve src/mc_resources/_generated.py
 python generate.py --json              # imprime o catálogo, neutro de linguagem
 ```
 
@@ -300,7 +300,7 @@ Inputs de ambos: `resources` (padrão `resources`), `python-version`, `install`,
 Como no módulo Python, o `assets-release` não publica no PyPI: o *trusted publishing* não roda em
 Reusable Workflow, então o `deploy` fica no `release.yml` do módulo. O restante (`pre-merge` com
 `pr-title: true`, `workflow-audit`, `zizmor.yml`, environment `pypi` e o *pending trusted publisher*
-com `mc-assets`, `MC-Assets` e `release.yml`) segue [Módulos Python](#módulos-python).
+com `mc-resources`, `MC-Assets` e `release.yml`) segue [Módulos Python](#módulos-python).
 
 ```yaml
 # MC-Assets/.github/workflows/ci.yml
@@ -345,7 +345,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/project/mc-assets/${{ needs.release.outputs.version }}
+      url: https://pypi.org/project/mc-resources/${{ needs.release.outputs.version }}
     concurrency:
       group: pypi-deploy
       cancel-in-progress: false

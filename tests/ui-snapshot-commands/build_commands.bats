@@ -46,7 +46,8 @@ assert_refused_for() {
   build
   # Then
   assert_success
-  local env_prefix='export QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1 QT_ENABLE_HIGHDPI_SCALING=0 QT_FONT_DPI=96 PYTHONHASHSEED=0'
+  local env_prefix='export QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1 QT_ENABLE_HIGHDPI_SCALING=0 QT_FONT_DPI=96 PYTHONHASHSEED=0
+if [ "${OS:-}" = Windows_NT ]; then export QT_QPA_FONTDIR=C:/Windows/Fonts; fi'
   local pytest_base='pytest -m "snapshot" tests/ui/test_snapshots.py'
   local tail='--basetemp=snapshot-tmp -p no:cacheprovider'
   local expected
@@ -92,7 +93,7 @@ enabled=true"
   assert_success
   assert_file_contains "$GITHUB_OUTPUT" '^pip install -e "\."$'
   run sed -n '/^setup<</,/^EOF_CMD$/p' "$GITHUB_OUTPUT"
-  assert_line --index 3 "fc-list Inter"
+  assert_line --index 4 "fc-list Inter"
 }
 
 @test "empty install omits pip install" {

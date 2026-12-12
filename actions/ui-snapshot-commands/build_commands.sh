@@ -18,7 +18,10 @@ done
 [ "$enabled" = true ] || echo "::notice::No snapshot tests at '$UI_TESTS' yet: compare skipped"
 
 # Same rendering on every run: the baselines are compared pixel by pixel.
-env_prefix='export QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1 QT_ENABLE_HIGHDPI_SCALING=0 QT_FONT_DPI=96 PYTHONHASHSEED=0'
+# The offscreen platform ships its own empty font database: on Windows point it at the system fonts,
+# or system families such as Segoe UI Variable are never found.
+env_prefix='export QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1 QT_ENABLE_HIGHDPI_SCALING=0 QT_FONT_DPI=96 PYTHONHASHSEED=0
+if [ "${OS:-}" = Windows_NT ]; then export QT_QPA_FONTDIR=C:/Windows/Fonts; fi'
 pytest_base="pytest -m \"$UI_MARKER\" $UI_TESTS"
 pytest_tail='--basetemp=snapshot-tmp -p no:cacheprovider'
 

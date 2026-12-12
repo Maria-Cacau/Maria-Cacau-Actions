@@ -233,27 +233,14 @@ jobs:
     with:
       qt: true
 
-  deploy:
-    needs: snapshot
-    runs-on: ubuntu-latest
-    environment:
-      name: pypi-dev   # sem restrição de branch: o run sai de qualquer branch
-      url: https://pypi.org/project/mc-designsystem/
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: python-dist
-          path: dist
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
-        with:
-          skip-existing: true
 ```
 
-No PyPI, o *trusted publisher* do `snapshot.yml` é separado do `release.yml`: mesmo dono e repo,
-**Workflow name** `snapshot.yml` e **Environment name** `pypi-dev`. O `pip` só instala o pre-release
-com `==` ou `--pre` (`pip install mc-designsystem==1.2.4.dev17` ou `pip install --pre mc-designsystem`).
+O snapshot **não vai para o PyPI** (o índice fica só com as releases). O app instala direto da pré-release do GitHub, pelo wheel anexado ou pela tag:
+
+```bash
+pip install "mc-designsystem @ https://github.com/Maria-Cacau/MC-DesignSystem/releases/download/1.0.1-dev.17/mc_designsystem-1.0.1.dev17-py3-none-any.whl"
+pip install "mc-designsystem @ git+https://github.com/Maria-Cacau/MC-DesignSystem@1.0.1-dev.17"
+```
 
 ```yaml
 # MC-DesignSystem/.github/workflows/workflow-audit.yml

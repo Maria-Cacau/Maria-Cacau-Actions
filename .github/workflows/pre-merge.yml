@@ -8,6 +8,16 @@ on:
         required: false
         type: boolean
         default: false
+      dev-dependency-check:
+        description: "'true' também falha o PR para main ou release/* se o pyproject.toml fixa dependência de pré-release (-dev, .devN)"
+        required: false
+        type: boolean
+        default: false
+      extra-patterns:
+        description: "Regexes extras (uma por linha) somadas aos padrões de pré-release, ex.: \\.charlie"
+        required: false
+        type: string
+        default: ''
     secrets:
       notion-token:
         description: Token da integração do Notion, somente leitura
@@ -49,3 +59,11 @@ jobs:
     permissions:
       pull-requests: read
     uses: Kings-Platform/KingsActions/.github/workflows/pr-title.yml@v2
+
+  dev-dependency-check:
+    if: inputs.dev-dependency-check && github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    uses: Kings-Platform/KingsActions/.github/workflows/dev-dependency-check.yml@v2
+    with:
+      extra-patterns: ${{ inputs.extra-patterns }}

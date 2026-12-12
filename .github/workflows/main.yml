@@ -1,5 +1,11 @@
 name: main
 
+# Delivery graph: ci -> release -> deploy. A version bump in pyproject.toml is the release decision,
+# so there is no release type to read here.
+#   ci       workflow-audit on the pushed commit.
+#   release  tags the commit and publishes the GitHub Release of the pyproject.toml version.
+#   deploy   moves the major tag to the new release.
+
 on:
   push:
     branches: [main]
@@ -8,15 +14,21 @@ on:
 permissions: {}
 
 jobs:
-  publish-release:
+  ci:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/workflow-audit.yml
+
+  release:
+    needs: ci
     permissions:
       contents: write
       pull-requests: read
     uses: ./.github/workflows/publish-release.yml
 
-  major-tag-move:
-    needs: publish-release
-    if: needs.publish-release.outputs.changed == 'true'
+  deploy:
+    needs: release
+    if: needs.release.outputs.changed == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -27,4 +39,4 @@ jobs:
       - name: major-tag-move
         uses: Kings-Platform/KingsActions/actions/git/major-tag-move@v2
         with:
-          version: ${{ needs.publish-release.outputs.version }}
+          version: ${{ needs.release.outputs.version }}

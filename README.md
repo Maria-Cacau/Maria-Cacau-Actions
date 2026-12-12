@@ -14,6 +14,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 - [CI do app](#ci-do-app)
 - [Módulos Python](#módulos-python)
 - [Módulo de assets](#módulo-de-assets)
+- [Repositório de docs](#repositório-de-docs)
 - [Testes de UI (snapshots)](#testes-de-ui-snapshots)
 - [Escrita como Kings Actions Bot](#escrita-como-kings-actions-bot)
 - [Versionamento](#versionamento)
@@ -454,6 +455,80 @@ jobs:
           skip-existing: true
 ```
 
+## Repositório de docs
+
+O `docs-ci` confere um repositório só de Markdown (sem código nem deploy), sem chamada de rede. Dois
+jobs, cada um ligado por um input booleano:
+
+| Job | Input | O que confere |
+|---|---|---|
+| `links` | `links` (padrão `true`) | Links relativos entre arquivos e âncoras de título (`#secao`), offline, com o lychee. Links `http(s)` não são consultados |
+| `markdownlint` | `lint` (padrão `true`) | Estrutura (níveis de título, lista, bloco de código com linguagem, espaços no fim, tabela). Se o repo tem config própria (`.markdownlint-cli2.*` ou `.markdownlint.*`), só ela vale; senão, a padrão leve do KingsActions: sem `MD013` (tamanho de linha), `MD033` (HTML inline) e `MD041` (primeira linha ser título), e `MD024` só entre títulos irmãos |
+
+Também aceita `paths` (padrão `**/*.md`) e `exclude` (padrão vazio), globs um por linha.
+
+O repo de docs usa ainda o `pre-merge`, com `pr-title: true`, e o `workflow-audit` (mais o
+`zizmor.yml`, como em [Módulos Python](#módulos-python)). A evidência não se aplica a docs: toda PR
+leva a label `no-evidence`, que faz o job de evidência passar sem consultar o Notion. O `pre-merge`
+ainda declara o secret `notion-token` como obrigatório, então o repo passa `NOTION_EVIDENCE_TOKEN`
+mesmo sem usá-lo; `notion-sync-token` fica de fora. O título da PR segue o padrão do `pr-title`
+(`[KTK-n][NONE] Docs - Área: texto` para PR sem release).
+
+```yaml
+# ex: Maria-Cacau-Docs/.github/workflows/docs-ci.yml
+name: docs-ci
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  docs-ci:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/docs-ci.yml@v2
+    with:
+      exclude: |
+        rascunhos/**
+```
+
+```yaml
+# ex: Maria-Cacau-Docs/.github/workflows/pre-merge.yml
+name: pre-merge
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled, ready_for_review, converted_to_draft]
+
+permissions:
+  actions: write
+  pull-requests: read
+  contents: read
+
+jobs:
+  pre-merge:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/pre-merge.yml@v2
+    with:
+      pr-title: true
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+```
+
+```yaml
+# ex: Maria-Cacau-Docs/.github/workflows/workflow-audit.yml
+name: workflow-audit
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-audit:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/workflow-audit.yml@v2
+```
+
 ## Testes de UI (snapshots)
 
 Dois wrappers comparam as imagens que os testes de UI renderizam com os baselines versionados no
@@ -688,6 +763,10 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   <tr>
     <td><a href=".github/workflows/module-dev-release.yml">module-dev-release</a></td>
     <td>Pre-release de módulo Python, numa execução manual em qualquer branch: roda o <code>ci</code>, cria a tag e a GitHub pre-release <code>X.Y.Z-dev.&lt;run&gt;</code> e gera o pacote da tag (artefato <code>python-dist</code>). Não publica no PyPI; expõe <code>version</code> e <code>tag</code>. Ver <a href="#dev-release-de-módulo">Dev release de módulo</a>.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/docs-ci.yml">docs-ci</a></td>
+    <td>CI de repositório só de Markdown, sem rede: links relativos e âncoras (lychee offline) e estrutura (markdownlint, com a config do repo ou a padrão leve). Ver <a href="#repositório-de-docs">Repositório de docs</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/assets-ci.yml">assets-ci</a></td>

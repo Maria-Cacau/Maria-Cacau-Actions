@@ -1,19 +1,23 @@
 name: assets-generate
 description: >
   Generates the typed asset code of a module (enums for images and fonts) by running the module's
-  own generator, `generate.py` at the root of its checkout, so the same command works locally and in
-  CI. Contract of `generate.py`: `--language <name>` writes the generated code and fails on a catalog
+  own generator (default `scripts/generate.py` in its checkout), so the same command works locally and in
+  CI. Contract of the generator: `--language <name>` writes the generated code and fails on a catalog
   error; `--json` prints the language-neutral catalog (optional, used for the `catalog` output).
   Run it after `actions/checkout` of the module. Each language is its own call, so a Swift
   generation can run in a parallel job with the same action.
 
 inputs:
   language:
-    description: Language to generate (python, swift, ...), passed to `generate.py --language`
+    description: Language to generate (python, swift, ...), passed to the generator's `--language`
     required: false
     default: python
+  generator:
+    description: Path of the module's generator, relative to the checkout root
+    required: false
+    default: scripts/generate.py
   command:
-    description: Command that replaces `python generate.py --language <language>`, run from the checkout root. Empty = the default command
+    description: Command that replaces `python <generator> --language <language>`, run from the checkout root. Empty = the default command
     required: false
     default: ''
   python-version:
@@ -27,7 +31,7 @@ inputs:
 
 outputs:
   catalog:
-    description: Path of the catalog JSON (`assets.json` in the runner temp), empty when `generate.py` has no `--json`
+    description: Path of the catalog JSON (`assets.json` in the runner temp), empty when the generator has no `--json`
     value: ${{ steps.catalog.outputs.path }}
 
 runs:
@@ -49,10 +53,11 @@ runs:
         if [ -n "$COMMAND" ]; then
           bash -c "$COMMAND"
         else
-          python generate.py --language "$LANGUAGE"
+          python "$GENERATOR" --language "$LANGUAGE"
         fi
       shell: bash
       env:
+        GENERATOR: ${{ inputs.generator }}
         LANGUAGE: ${{ inputs.language }}
         COMMAND: ${{ inputs.command }}
 
@@ -60,9 +65,11 @@ runs:
     - id: catalog
       name: Write catalog
       run: |
-        if [ -f generate.py ] && python generate.py --json > "$RUNNER_TEMP/assets.json" 2>/dev/null; then
+        if [ -f "$GENERATOR" ] && python "$GENERATOR" --json > "$RUNNER_TEMP/assets.json" 2>/dev/null; then
           echo "path=$RUNNER_TEMP/assets.json" >> "$GITHUB_OUTPUT"
         else
           rm -f "$RUNNER_TEMP/assets.json"
         fi
       shell: bash
+      env:
+        GENERATOR: ${{ inputs.generator }}

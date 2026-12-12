@@ -12,6 +12,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 - [Estrutura](#estrutura)
 - [Como consumir](#como-consumir)
 - [Módulos Python](#módulos-python)
+- [Escrita como Kings Actions Bot](#escrita-como-kings-actions-bot)
 - [Versionamento](#versionamento)
 - [Validação](#validação)
 - [Workflows](#workflows)
@@ -262,6 +263,31 @@ Subir a versão no `pyproject.toml` e fazer o merge na `main` dispara o `main.ym
 `deploy`): depois da auditoria dos workflows, ele publica a
 release com a tag da versão exata e move a tag de major (`v2`) para o mesmo commit — é por ela que
 os repos consumidores referenciam os workflows (`@v2`).
+
+### Escrita como Kings Actions Bot
+
+As branches `main`, `develop` e `epic/**` têm rulesets que só o GitHub App **Kings Actions Bot** pode
+contornar, e um push ou PR feito com o `GITHUB_TOKEN` não dispara outros workflows. Por isso os
+wrappers que escrevem no repo (`app-distribution`, `app-snapshot`, `code-standardize`,
+`module-release`, `pr-release` e `publish-release`) aceitam o secret opcional
+`actions-bot-private-key` e o repassam ao KingsActions, que gera o token do App (o id vem da
+variável da organização `KINGS_ACTIONS_BOT_CLIENT_ID`). Sem o secret, voltam ao token padrão e
+funcionam como antes. O repo consumidor passa o secret da organização:
+
+```yaml
+# ex: Maria-Cacau-App/.github/workflows/pr-release.yml
+jobs:
+  pr-release:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/pr-release.yml@v2
+    with:
+      branch: ${{ inputs.branch }}
+      bump: ${{ inputs.bump }}
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+```
+
+O `main.yml` deste repo usa `secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY` direto: no `release` e no
+`deploy`, que gera o token antes do checkout para mover a tag de major.
 
 ## Validação
 

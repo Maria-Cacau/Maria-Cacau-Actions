@@ -11,6 +11,10 @@ on:
         description: "Tipo de bump: major, minor ou patch"
         required: true
         type: string
+    secrets:
+      actions-bot-private-key:
+        description: Chave privada do GitHub App Kings Actions Bot; sem ela as escritas (push, tag, release, PR) usam o token padrão e esbarram nos rulesets
+        required: false
 
 permissions: {}
 
@@ -25,3 +29,5 @@ jobs:
       bump: ${{ inputs.bump }}
       tag-prefix: ''
       badge-color: orange
+    secrets:
+      actions-bot-private-key: ${{ secrets.actions-bot-private-key }}

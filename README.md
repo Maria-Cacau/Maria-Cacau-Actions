@@ -22,7 +22,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 | Caminho | O que é |
 |---|---|
 | `.github/workflows/` | Wrappers (`on: workflow_call`) que chamam o workflow de mesmo nome do [KingsActions](https://github.com/Kings-Platform/KingsActions) (`@v2`) com os valores da Maria Cacau. O contrato (inputs, outputs) é o que os repos consumidores usam e não muda |
-| `.github/workflows/main.yml`, `pr.yml` | CI do próprio repo: a cada bump do `pyproject.toml`, `ci` (auditoria dos workflows) → `release` → `deploy` (move a tag de major); e a auditoria dos workflows em todo PR |
+| `.github/workflows/main.yml`, `pr.yml` | CI do próprio repo: a cada merge na `main`, `ci` (auditoria dos workflows) → `release` (versão pelo título do PR) → `deploy` (move a tag de major); e, em todo PR, a auditoria dos workflows e o check do título |
 | `zizmor.yml` | Política do zizmor: actions do GitHub e do KingsActions por tag, o resto por hash |
 
 Não há mais actions próprias: as Composite Actions e a lógica de build/release ficam no
@@ -259,10 +259,28 @@ Antes da primeira release, crie o environment `pypi` no repositório do módulo 
 Repositório **trunk-based** — sem branch `develop`, tudo flui direto pra `main` via PR. Releases
 são marcadas por tag (`v2`, `2.4.0`), nunca referenciadas por `@main` em produção.
 
-Subir a versão no `pyproject.toml` e fazer o merge na `main` dispara o `main.yml` (`ci` → `release` →
-`deploy`): depois da auditoria dos workflows, ele publica a
-release com a tag da versão exata e move a tag de major (`v2`) para o mesmo commit — é por ela que
-os repos consumidores referenciam os workflows (`@v2`).
+A versão deste repo vem do **título do PR**; não há arquivo de versão (o `pyproject.toml` não tem
+`version`) e a fonte é a tag da última release. O título segue o formato
+
+```
+[KTK-n][MAJOR|MINOR|PATCH|NONE] Tipo - Área: texto
+```
+
+O colchete do card é opcional. `NONE`, ou a label `no-version` no PR, significa "sem release" (docs,
+CI interno que não muda o consumo). O `pr.yml` bloqueia o PR cujo título não tem tipo nem label e
+reavalia quando o título ou a label mudam.
+
+O merge na `main` dispara o `main.yml` (`ci` → `release` → `deploy`): depois da auditoria dos
+workflows, o `release` lê o tipo do assunto do commit do squash (o título do PR), calcula a próxima
+versão sobre a última release (tags sem prefixo, `2.9.0`), cria a tag e a GitHub Release como Kings
+Actions Bot, e o `deploy` move a tag de major (`v2`) para o mesmo commit — é por ela que os repos
+consumidores referenciam os workflows (`@v2`). Tipo `NONE` ou label `no-version` termina verde, sem
+release e sem mover a `v2`; um merge de PR sem tipo e sem label falha o `release`, para a omissão não
+passar em silêncio.
+
+> [!IMPORTANT]
+> Use sempre **squash merge**, com a mensagem do squash igual ao título do PR: é o assunto do commit
+> que carrega o tipo. Editar o assunto no botão de merge e apagar o tipo falha o `release`.
 
 ### Escrita como Kings Actions Bot
 
@@ -327,7 +345,7 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/publish-release.yml">publish-release</a></td>
-    <td>Valida versão/branch e publica a release — sem etapa de build, pra repos sem app distribuível. Expõe <code>changed</code> e <code>version</code> pra quem chama.</td>
+    <td>Valida a versão do `pyproject.toml` do repo chamador e publica a release — sem etapa de build, pra repos sem app distribuível. Este repo não o usa mais no próprio `main.yml`. Expõe <code>changed</code> e <code>version</code> pra quem chama.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/module-ci.yml">module-ci</a></td>

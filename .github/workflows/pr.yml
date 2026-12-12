@@ -1,7 +1,9 @@
 name: pr
 
+# edited, labeled and unlabeled re-evaluate the title check when the title or the no-version label changes.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
 
 permissions: {}
 
@@ -10,3 +12,9 @@ jobs:
     uses: ./.github/workflows/workflow-audit.yml
     permissions:
       contents: read
+
+  # The squash commit subject is the PR title and carries the release type: `[KTK-1][MINOR] Título`.
+  pr-title:
+    permissions:
+      pull-requests: read
+    uses: Kings-Platform/KingsActions/.github/workflows/pr-title.yml@v2

@@ -1,0 +1,27 @@
+name: wiki-sync
+
+# Publica na wiki a branch `pr-<número>` do PR mergeado (se existir) e apaga a branch.
+
+on:
+  workflow_call:
+    inputs:
+      pr-number:
+        description: "Número do PR mergeado; a branch da wiki é `pr-<número>`"
+        type: string
+        required: true
+    secrets:
+      actions-bot-private-key:
+        description: Chave privada do GitHub App Kings Actions Bot, que faz o push na wiki
+        required: true
+
+permissions: {}
+
+jobs:
+  wiki-sync:
+    permissions:
+      contents: write
+    uses: Kings-Platform/KingsActions/.github/workflows/wiki-sync.yml@v2
+    with:
+      pr-number: ${{ inputs.pr-number }}
+    secrets:
+      actions-bot-private-key: ${{ secrets.actions-bot-private-key }}

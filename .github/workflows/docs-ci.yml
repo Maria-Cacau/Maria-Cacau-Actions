@@ -1,0 +1,34 @@
+name: docs-ci
+
+on:
+  workflow_call:
+    inputs:
+      links:
+        description: "'true' confere offline os links relativos e as âncoras de título (lychee, sem rede)"
+        type: boolean
+        default: true
+      lint:
+        description: "'true' roda o markdownlint; a config do próprio repo vale no lugar da padrão"
+        type: boolean
+        default: true
+      paths:
+        description: "Globs dos Markdown a conferir, um por linha"
+        type: string
+        default: '**/*.md'
+      exclude:
+        description: "Globs a pular, um por linha"
+        type: string
+        default: ''
+
+permissions: {}
+
+jobs:
+  docs-ci:
+    permissions:
+      contents: read
+    uses: Kings-Platform/KingsActions/.github/workflows/docs-ci.yml@v2
+    with:
+      links: ${{ inputs.links }}
+      lint: ${{ inputs.lint }}
+      paths: ${{ inputs.paths }}
+      exclude: ${{ inputs.exclude }}

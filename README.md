@@ -98,9 +98,10 @@ com versão, a **tag da última release é a fonte da versão** e o tipo vem do 
 | Wrapper | O que faz | Padrões da Maria Cacau |
 |---|---|---|
 | `module-ci` | Compila, roda `ruff check` e `ruff format --check`, os testes e um build do pacote (sem publicar) | ruff e build-check ligados, Python 3.13; `qt`, `install`, `tests-dir`, `artifacts`, `python-versions` e `os` repassados |
+| `module-snapshot` | Pre-release de qualquer branch (execução manual): roda o `ci` do commit (mesmos inputs do `module-ci`), cria a tag e a GitHub pre-release `X.Y.Z-dev.N` e gera o pacote **a partir da tag** (artefato `python-dist`); ver [Snapshot de módulo](#snapshot-de-módulo) | tags sem prefixo, Python 3.13; expõe `version` e `tag` |
 | `module-release` | Roda o `ci` do commit (mesmos inputs do `module-ci`: `qt`, `install`, `tests-dir`, `artifacts`, `python-versions`, `os`; ruff e build-check ligados); depois lê o tipo do commit do merge (ou `release-type`), cria a tag e a GitHub Release, gera o pacote **a partir da tag** e o envia como artefato `python-dist` | tags sem prefixo (`1.0.0`), Python 3.13; expõe `released`, `version` e `tag` |
 
-Os dois não publicam no PyPI: o *trusted publishing* não funciona dentro de um Reusable Workflow,
+Os wrappers de release e de snapshot não publicam no PyPI: o *trusted publishing* não funciona dentro de um Reusable Workflow,
 então o job `deploy` (PyPI) fica no `release.yml` do próprio módulo, depois do `release`.
 
 O `pre-merge` do módulo roda com `pr-title: true`: além da evidência do Notion, o título do PR
@@ -205,6 +206,54 @@ jobs:
         with:
           skip-existing: true     # um re-run não pode falhar numa versão que já está no PyPI
 ```
+
+### Snapshot de módulo
+
+Pra validar uma branch antes do merge, o `module-snapshot` gera um pre-release de qualquer branch.
+A versão é `X.Y.Z-dev.N`: `X.Y.Z` é a **próxima** versão (última release + 1 patch) e `N` é o número
+da execução. É um pre-release SemVer, que o PEP 440 normaliza para `X.Y.Z.devN`; fica sempre depois
+da última release e antes da próxima, e o `module-release` ignora essas tags. A execução é manual
+(`workflow_dispatch`), na branch escolhida. O pacote só sai se a versão do build bater com `X.Y.Z.devN`,
+então a versão tem que vir da tag (hatch-vcs, setuptools-scm).
+
+```yaml
+# MC-DesignSystem/.github/workflows/snapshot.yml
+name: snapshot
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  snapshot:
+    permissions:
+      contents: write
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/module-snapshot.yml@v2
+    with:
+      qt: true
+
+  deploy:
+    needs: snapshot
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi-dev   # sem restrição de branch: o run sai de qualquer branch
+      url: https://pypi.org/project/mc-designsystem/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          skip-existing: true
+```
+
+No PyPI, o *trusted publisher* do `snapshot.yml` é separado do `release.yml`: mesmo dono e repo,
+**Workflow name** `snapshot.yml` e **Environment name** `pypi-dev`. O `pip` só instala o pre-release
+com `==` ou `--pre` (`pip install mc-designsystem==1.2.4.dev17` ou `pip install --pre mc-designsystem`).
 
 ```yaml
 # MC-DesignSystem/.github/workflows/workflow-audit.yml
@@ -448,7 +497,7 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/app-snapshot.yml">app-snapshot</a></td>
-    <td>Gera o <code>.exe</code> de qualquer branch e publica como pre-release <code>x.y.z.&lt;run&gt;-SNAPSHOT</code>, para validação antes da release.</td>
+    <td>Gera o <code>.exe</code> de qualquer branch e publica como pre-release <code>X.Y.Z-dev.&lt;run&gt;</code> (X.Y.Z = a próxima versão), para validação antes da release.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/publish-release.yml">publish-release</a></td>
@@ -461,6 +510,10 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   <tr>
     <td><a href=".github/workflows/module-release.yml">module-release</a></td>
     <td>Release de módulo Python: tag sem prefixo, GitHub Release e pacote gerado da tag (artefato <code>python-dist</code>). Não publica no PyPI; expõe <code>released</code>, <code>version</code> e <code>tag</code> pro job <code>publish</code> do módulo.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/module-snapshot.yml">module-snapshot</a></td>
+    <td>Pre-release de módulo Python, numa execução manual em qualquer branch: roda o <code>ci</code>, cria a tag e a GitHub pre-release <code>X.Y.Z-dev.&lt;run&gt;</code> e gera o pacote da tag (artefato <code>python-dist</code>). Não publica no PyPI; expõe <code>version</code> e <code>tag</code>. Ver <a href="#snapshot-de-módulo">Snapshot de módulo</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/assets-ci.yml">assets-ci</a></td>

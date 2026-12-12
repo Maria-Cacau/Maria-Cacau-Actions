@@ -1,0 +1,61 @@
+name: module-snapshot
+
+on:
+  workflow_call:
+    inputs:
+      qt:
+        description: "ci: 'true' para testes Qt: bibliotecas do Qt no Linux e plataforma offscreen"
+        type: boolean
+        default: false
+      install:
+        description: "ci: alvo do pip install do projeto (vazio = não instala)"
+        type: string
+        default: '.[test]'
+      tests-dir:
+        description: "ci: pasta dos testes"
+        type: string
+        default: tests
+      artifacts:
+        description: "ci: glob de arquivos enviados quando os testes falham (ex.: diffs de imagem)"
+        type: string
+        default: ''
+      python-versions:
+        description: "ci: lista JSON de versões do Python"
+        type: string
+        default: '["3.13"]'
+      os:
+        description: "ci: lista JSON de runners"
+        type: string
+        default: '["ubuntu-latest"]'
+    secrets:
+      actions-bot-private-key:
+        description: Chave privada do GitHub App Kings Actions Bot; sem ela as escritas (push, tag, release, PR) usam o token padrão e esbarram nos rulesets
+        required: false
+    outputs:
+      version:
+        description: Versão do pre-release (X.Y.Z-dev.N)
+        value: ${{ jobs.module-snapshot.outputs.version }}
+      tag:
+        description: Tag do pre-release
+        value: ${{ jobs.module-snapshot.outputs.tag }}
+
+permissions: {}
+
+jobs:
+  module-snapshot:
+    permissions:
+      contents: write
+    uses: Kings-Platform/KingsActions/.github/workflows/python-module-snapshot.yml@v2
+    with:
+      tag-prefix: ''
+      python-version: '3.13'
+      ruff: true
+      build-check: true
+      qt: ${{ inputs.qt }}
+      install: ${{ inputs.install }}
+      tests-dir: ${{ inputs.tests-dir }}
+      artifacts: ${{ inputs.artifacts }}
+      python-versions: ${{ inputs.python-versions }}
+      os: ${{ inputs.os }}
+    secrets:
+      actions-bot-private-key: ${{ secrets.actions-bot-private-key }}

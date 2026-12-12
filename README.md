@@ -169,8 +169,7 @@ on:
         options: [patch, minor, major]
         default: patch
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   release:
@@ -186,7 +185,12 @@ jobs:
     needs: release
     if: needs.release.outputs.released == 'true'
     runs-on: ubuntu-latest
-    environment: pypi
+    environment:
+      name: pypi
+      url: https://pypi.org/project/mc-designsystem/${{ needs.release.outputs.version }}
+    concurrency:
+      group: pypi-deploy
+      cancel-in-progress: false  # merges seguidos publicam em ordem; só um run pendente é mantido
     permissions:
       id-token: write
     steps:

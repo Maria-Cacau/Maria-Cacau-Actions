@@ -42,6 +42,8 @@ on:
         description: Tag da release
         value: ${{ jobs.module-release.outputs.tag }}
 
+permissions: {}
+
 jobs:
   module-release:
     permissions:

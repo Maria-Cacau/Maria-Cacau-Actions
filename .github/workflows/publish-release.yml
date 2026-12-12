@@ -10,6 +10,8 @@ on:
         description: Versão do pyproject.toml (x.y.z)
         value: ${{ jobs.publish-release.outputs.version }}
 
+permissions: {}
+
 jobs:
   publish-release:
     permissions:

@@ -13,6 +13,8 @@ on:
         description: Token da integração do Notion, somente leitura
         required: true
 
+permissions: {}
+
 jobs:
   evidence:
     permissions:

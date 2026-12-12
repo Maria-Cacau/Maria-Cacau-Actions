@@ -1,4 +1,4 @@
-name: module-snapshot
+name: module-dev-release
 
 on:
   workflow_call:
@@ -34,18 +34,18 @@ on:
     outputs:
       version:
         description: Versão do pre-release (X.Y.Z-dev.N)
-        value: ${{ jobs.module-snapshot.outputs.version }}
+        value: ${{ jobs.module-dev-release.outputs.version }}
       tag:
         description: Tag do pre-release
-        value: ${{ jobs.module-snapshot.outputs.tag }}
+        value: ${{ jobs.module-dev-release.outputs.tag }}
 
 permissions: {}
 
 jobs:
-  module-snapshot:
+  module-dev-release:
     permissions:
       contents: write
-    uses: Kings-Platform/KingsActions/.github/workflows/python-module-snapshot.yml@v2
+    uses: Kings-Platform/KingsActions/.github/workflows/python-module-dev-release.yml@v2
     with:
       tag-prefix: ''
       python-version: '3.13'

@@ -15,6 +15,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 - [Módulos Python](#módulos-python)
 - [Módulo de assets](#módulo-de-assets)
 - [Repositório de docs](#repositório-de-docs)
+- [Wiki publicada no merge](#wiki-publicada-no-merge)
 - [Testes de UI (snapshots)](#testes-de-ui-snapshots)
 - [Escrita como Kings Actions Bot](#escrita-como-kings-actions-bot)
 - [Versionamento](#versionamento)
@@ -529,6 +530,36 @@ jobs:
     uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/workflow-audit.yml@v2
 ```
 
+## Wiki publicada no merge
+
+Mudança de wiki entra junto com o PR: ela é preparada na branch `pr-<número>` da wiki do repo
+(`<repo>.wiki.git`), e o `wiki-sync` faz o merge dessa branch na wiki e apaga a branch quando o PR é
+mergeado. PR sem branch na wiki não faz nada. Os documentos continuam na wiki; só a mudança fica
+pendurada até o merge.
+
+```yaml
+# ex: MC-DesignSystem/.github/workflows/wiki-sync.yml
+name: wiki-sync
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  wiki-sync:
+    # Só repassa o número do PR; nunca faz checkout do código do PR.
+    if: github.event.pull_request.merged == true
+    permissions:
+      contents: write
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/wiki-sync.yml@v2
+    with:
+      pr-number: ${{ github.event.pull_request.number }}
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+```
+
 ## Testes de UI (snapshots)
 
 Dois wrappers comparam as imagens que os testes de UI renderizam com os baselines versionados no
@@ -767,6 +798,10 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   <tr>
     <td><a href=".github/workflows/docs-ci.yml">docs-ci</a></td>
     <td>CI de repositório só de Markdown, sem rede: links relativos e âncoras (lychee offline) e estrutura (markdownlint, com a config do repo ou a padrão leve). Ver <a href="#repositório-de-docs">Repositório de docs</a>.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/wiki-sync.yml">wiki-sync</a></td>
+    <td>Publica na wiki a branch <code>pr-&lt;número&gt;</code> do PR mergeado e apaga a branch. Ver <a href="#wiki-publicada-no-merge">Wiki publicada no merge</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/assets-ci.yml">assets-ci</a></td>

@@ -3,6 +3,11 @@ name: module-dev-release
 on:
   workflow_call:
     inputs:
+      bump:
+        description: "Como a próxima versão sai da última release: patch, minor ou major (major para dev release de épica)"
+        required: false
+        type: string
+        default: patch
       qt:
         description: "ci: 'true' para testes Qt: bibliotecas do Qt no Linux e plataforma offscreen"
         type: boolean
@@ -47,6 +52,7 @@ jobs:
       contents: write
     uses: Kings-Platform/KingsActions/.github/workflows/python-module-dev-release.yml@v2
     with:
+      bump: ${{ inputs.bump }}
       tag-prefix: ''
       python-version: '3.13'
       ruff: true

@@ -3,6 +3,11 @@ name: app-dev-release
 on:
   workflow_call:
     inputs:
+      bump:
+        description: "Como a próxima versão sai da última release: patch, minor ou major (major para dev release de épica)"
+        required: false
+        type: string
+        default: patch
       clear-cache:
         description: "'true' pra limpar o cache do Nuitka antes de rodar (rebuild limpo)"
         required: false
@@ -22,6 +27,7 @@ jobs:
       actions: write
     uses: Kings-Platform/KingsActions/.github/workflows/app-dev-release.yml@v2
     with:
+      bump: ${{ inputs.bump }}
       clear-cache: ${{ inputs.clear-cache }}
       tag-prefix: ''
       build-args: build

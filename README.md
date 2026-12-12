@@ -13,6 +13,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 - [Como consumir](#como-consumir)
 - [Módulos Python](#módulos-python)
 - [Módulo de assets](#módulo-de-assets)
+- [Testes de UI (snapshots)](#testes-de-ui-snapshots)
 - [Escrita como Kings Actions Bot](#escrita-como-kings-actions-bot)
 - [Versionamento](#versionamento)
 - [Validação](#validação)
@@ -397,6 +398,111 @@ jobs:
           skip-existing: true
 ```
 
+## Testes de UI (snapshots)
+
+Dois wrappers comparam as imagens que os testes de UI renderizam com os baselines versionados no
+repo consumidor. Eles montam os comandos do `pytest` a partir dos inputs e chamam os workflows de
+mesmo nome do [KingsActions](https://github.com/Kings-Platform/KingsActions#ui-snapshot-tests),
+onde estão o contrato do relatório e os detalhes do fluxo.
+
+| Workflow | O que faz |
+|---|---|
+| [`ui-snapshot`](.github/workflows/ui-snapshot.yml) | Roda os testes no PR. Imagens novas viram baseline sozinhas (provadas por uma segunda execução, commit do bot, label `new-components`); imagens alteradas falham o job e vão para um comentário fixo com antes, depois, diff e um checkbox de aceite |
+| [`ui-snapshot-accept`](.github/workflows/ui-snapshot-accept.yml) | Aceita as alterações: regenera os baselines, prova com uma segunda execução e commita como o bot. Só roda para quem tem permissão de escrita, em branch do próprio repo que não seja `main`, `develop` ou `epic/**` |
+
+O aceite acontece de duas formas: marcando o checkbox do comentário, ou adicionando um label ao PR.
+
+| Label | Efeito |
+|---|---|
+| `snapshots:accept` | Aceita os ids listados no comentário |
+| `snapshots:all` | Regenera todas as imagens |
+| `new-components` | Colocado pelo bot quando o PR só trouxe imagens novas; não dispara aceite |
+
+### Padrões
+
+Valem para os dois workflows; o repo consumidor só passa o que difere.
+
+| Input | Padrão | |
+|---|---|---|
+| `runs-on` | `windows-2025` | Runner fixado: os baselines dependem do sistema e das fontes |
+| `install` | `.[test]` | Alvo do `pip install -e` (vazio = não instala) |
+| `fonts-command` | `python -m tests.support.snapshot --fonts` | Confere as fontes antes dos testes (vazio = pula) |
+| `tests` | `tests/snapshots/test_snapshots.py` | Arquivos de teste, separados por espaço |
+| `marker` | `snapshot` | Marker do pytest |
+| `baselines` | `tests/snapshots` | Única pasta que vira commit |
+| `report` | `snapshot-report.json` | Relatório JSON escrito pelos testes |
+
+Os comandos que o wrapper monta (o Python 3.13 vem do KingsActions):
+
+```bash
+# setup
+export QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1 QT_ENABLE_HIGHDPI_SCALING=0 QT_FONT_DPI=96 PYTHONHASHSEED=0
+pip install -e ".[test]"
+python -m tests.support.snapshot --fonts
+
+# test (com SNAPSHOT_IDS definido, em reexecução restrita, testa só esses ids)
+pytest -m "snapshot" tests/snapshots/test_snapshots.py --basetemp=snapshot-tmp -p no:cacheprovider --snapshot-report=snapshot-report.json ${SNAPSHOT_IDS:+--snapshot-ids="$SNAPSHOT_IDS"}
+
+# generate (SNAPSHOT_MODE=ids regenera só os ids; all regenera tudo)
+pytest -m "snapshot" tests/snapshots/test_snapshots.py --snapshot-ids="$SNAPSHOT_IDS" --regen-all --basetemp=snapshot-tmp -p no:cacheprovider
+```
+
+Cada comando repete o `export` das variáveis do Qt, já que o KingsActions roda `setup`, `test` e
+`generate` em passos separados. O repo consumidor precisa expor as opções `--snapshot-report`,
+`--snapshot-ids` e `--regen-all` no pytest e o marker `snapshot`.
+
+> [!WARNING]
+> O KingsActions executa os comandos com `eval`. Por isso `install`, `fonts-command`, `tests`,
+> `marker` e `report` são config confiável do repo chamador e passam por uma checagem de caracteres
+> (letras, dígitos e `_ . / : = , -`; `install` também aceita `[ ] < > ~`, e `marker` e `tests`
+> espaço). Qualquer outro caractere, como `; & | $ ` ' "` ou quebra de linha, falha o job antes de
+> qualquer comando rodar.
+
+### Exemplos
+
+```yaml
+# MC-DesignSystem/.github/workflows/ui-snapshot.yml
+name: ui-snapshot
+on:
+  pull_request:
+jobs:
+  snapshot:
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/ui-snapshot.yml@v2
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+```
+
+```yaml
+# MC-DesignSystem/.github/workflows/ui-snapshot-accept.yml
+name: ui-snapshot-accept
+on:
+  issue_comment:
+    types: [edited]
+  pull_request:
+    types: [labeled]
+jobs:
+  accept:
+    if: >-
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request) ||
+      (github.event_name == 'pull_request' && startsWith(github.event.label.name, 'snapshots:'))
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/ui-snapshot-accept.yml@v2
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+```
+
+> [!IMPORTANT]
+> Um `issue_comment` sempre usa o arquivo de workflow da branch padrão: o `ui-snapshot-accept.yml`
+> do repo consumidor precisa estar na `main` para o checkbox funcionar. O aceite roda o código de
+> teste da branch do PR com o token do bot, por isso só quem tem permissão de escrita o dispara.
+
 ## Versionamento
 
 Repositório **trunk-based** — sem branch `develop`, tudo flui direto pra `main` via PR. Releases
@@ -525,5 +631,13 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   <tr>
     <td><a href=".github/workflows/evidence-check.yml">evidence-check</a></td>
     <td>Substituído pelo <code>pre-merge</code>. Check de PR que só fica verde quando toda evidência do Notion linkada na seção <code>Evidências</code> da descrição está <code>Aprovada</code>. Label <code>no-evidence</code> dispensa o check; <code>base</code> (opcional) restringe a varredura agendada.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/ui-snapshot.yml">ui-snapshot</a></td>
+    <td>Compara os snapshots dos testes de UI do PR com os baselines: imagens novas viram baseline, alteradas esperam o aceite. Ver <a href="#testes-de-ui-snapshots">Testes de UI</a>.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/ui-snapshot-accept.yml">ui-snapshot-accept</a></td>
+    <td>Aceita as alterações de snapshot (checkbox do comentário ou label <code>snapshots:accept</code> / <code>snapshots:all</code>): regenera, prova com segunda execução e commita como o bot.</td>
   </tr>
 </table>

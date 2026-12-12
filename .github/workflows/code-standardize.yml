@@ -8,6 +8,10 @@ on:
         required: false
         default: '.'
         type: string
+    secrets:
+      actions-bot-private-key:
+        description: Chave privada do GitHub App Kings Actions Bot; sem ela as escritas (push, tag, release, PR) usam o token padrão e esbarram nos rulesets
+        required: false
 
 permissions: {}
 
@@ -18,3 +22,5 @@ jobs:
     uses: Kings-Platform/KingsActions/.github/workflows/code-standardize.yml@v2
     with:
       path: ${{ inputs.path }}
+    secrets:
+      actions-bot-private-key: ${{ secrets.actions-bot-private-key }}

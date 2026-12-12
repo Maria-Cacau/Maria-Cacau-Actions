@@ -2,6 +2,10 @@ name: publish-release
 
 on:
   workflow_call:
+    secrets:
+      actions-bot-private-key:
+        description: Chave privada do GitHub App Kings Actions Bot; sem ela as escritas (push, tag, release, PR) usam o token padrão e esbarram nos rulesets
+        required: false
     outputs:
       changed:
         description: "'true' se a versão mudou e a release foi publicada"
@@ -21,3 +25,5 @@ jobs:
     with:
       tag-prefix: ''
       test-tag-pattern: '{major}.{minor}-Test'
+    secrets:
+      actions-bot-private-key: ${{ secrets.actions-bot-private-key }}

@@ -31,6 +31,8 @@ jobs:
       contents: write
       pull-requests: read
     uses: ./.github/workflows/publish-release.yml
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
 
   deploy:
     needs: release
@@ -42,8 +44,18 @@ jobs:
       name: release
       url: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ needs.release.outputs.version }}
     steps:
+      # The major tag is a protected ref: the push below must come from the bot, so the token is
+      # minted before the checkout and persisted by it.
+      - id: bot
+        uses: Kings-Platform/KingsActions/actions/git/bot-token@v2
+        with:
+          client-id: ${{ vars.KINGS_ACTIONS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+
       # Pushes later with the persisted checkout credentials: the major-tag-move step.
       - uses: actions/checkout@v7  # zizmor: ignore[artipacked]
+        with:
+          token: ${{ steps.bot.outputs.token }}
 
       - name: major-tag-move
         uses: Kings-Platform/KingsActions/actions/git/major-tag-move@v2

@@ -31,6 +31,10 @@ on:
         description: "ci: lista JSON de runners"
         type: string
         default: '["ubuntu-latest"]'
+    secrets:
+      actions-bot-private-key:
+        description: Chave privada do GitHub App Kings Actions Bot; sem ela as escritas (push, tag, release, PR) usam o token padrão e esbarram nos rulesets
+        required: false
     outputs:
       released:
         description: "'true' se a release foi feita (ou reaproveitada) e o pacote foi gerado"
@@ -62,3 +66,5 @@ jobs:
       artifacts: ${{ inputs.artifacts }}
       python-versions: ${{ inputs.python-versions }}
       os: ${{ inputs.os }}
+    secrets:
+      actions-bot-private-key: ${{ secrets.actions-bot-private-key }}

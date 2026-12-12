@@ -17,6 +17,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 - [Escrita como Kings Actions Bot](#escrita-como-kings-actions-bot)
 - [Versionamento](#versionamento)
 - [Validação](#validação)
+- [Testes](#testes)
 - [Workflows](#workflows)
 
 ## Estrutura
@@ -570,6 +571,23 @@ Fluxos que criam artefatos reais (release, tag, `.exe`) são arriscados de testa
 de produção — para esses, a validação acontece via
 [`Maria-Cacau-App-Sandbox`](https://github.com/Maria-Cacau/Maria-Cacau-App-Sandbox), um fork do
 `Maria-Cacau-App` isolado só pra esse propósito, apontando os workflows para a branch em teste.
+
+## Testes
+
+Os scripts das Composite Actions (`actions/`) têm testes em [bats](https://github.com/bats-core/bats-core)
+na pasta `tests/`, que espelha `actions/`. Cada dependência (`python`, `pip`) é um fake que registra as
+chamadas: nada é instalado. O job `tests` do `pr.yml` roda tudo com o `shell-unit-test` do KingsActions
+(bats-core `v1.14.0`, bats-support `v0.3.0`, bats-assert `v2.2.4`, bats-file `v0.4.0`). Localmente:
+
+```bash
+mkdir -p /tmp/bats && cd /tmp/bats
+git clone -q --depth 1 --branch v1.14.0 https://github.com/bats-core/bats-core.git
+git clone -q --depth 1 --branch v0.3.0 https://github.com/bats-core/bats-support.git
+git clone -q --depth 1 --branch v2.2.4 https://github.com/bats-core/bats-assert.git
+git clone -q --depth 1 --branch v0.4.0 https://github.com/bats-core/bats-file.git
+export BATS_LIB_PATH=/tmp/bats PATH="/tmp/bats/bats-core/bin:$PATH"
+cd - && bats -r tests
+```
 
 ## Workflows
 

@@ -13,6 +13,17 @@ jobs:
     permissions:
       contents: read
 
+  # Bats tests of the scripts behind the Composite Actions in actions/.
+  tests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: Kings-Platform/KingsActions/actions/shell-unit-test@v2
+
   # The squash commit subject is the PR title and carries the release type: `[KTK-1][MINOR] Título`.
   pr-title:
     permissions:

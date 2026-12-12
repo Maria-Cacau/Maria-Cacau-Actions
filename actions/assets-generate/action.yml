@@ -43,7 +43,7 @@ runs:
 
     # An empty input would override an input default, so the default pin lives here.
     - name: Install generator requirements
-      run: printf '%s\n' "${REQUIREMENTS:-fonttools==4.69.1}" > "$RUNNER_TEMP/assets-requirements.txt" && python -m pip install -r "$RUNNER_TEMP/assets-requirements.txt"
+      run: bash "$GITHUB_ACTION_PATH/requirements.sh"
       shell: bash
       env:
         REQUIREMENTS: ${{ inputs.requirements }}

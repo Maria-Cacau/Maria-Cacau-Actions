@@ -3,9 +3,10 @@ name: pr
 on:
   pull_request:
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   workflow-audit:
     uses: ./.github/workflows/workflow-audit.yml
+    permissions:
+      contents: read

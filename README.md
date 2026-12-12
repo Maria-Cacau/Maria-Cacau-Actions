@@ -21,7 +21,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 | Caminho | O que é |
 |---|---|
 | `.github/workflows/` | Wrappers (`on: workflow_call`) que chamam o workflow de mesmo nome do [KingsActions](https://github.com/Kings-Platform/KingsActions) (`@v2`) com os valores da Maria Cacau. O contrato (inputs, outputs) é o que os repos consumidores usam e não muda |
-| `.github/workflows/main.yml`, `pr.yml` | CI do próprio repo: release a cada bump do `pyproject.toml` e auditoria dos workflows em todo PR |
+| `.github/workflows/main.yml`, `pr.yml` | CI do próprio repo: a cada bump do `pyproject.toml`, `ci` (auditoria dos workflows) → `release` → `deploy` (move a tag de major); e a auditoria dos workflows em todo PR |
 | `zizmor.yml` | Política do zizmor: actions do GitHub e do KingsActions por tag, o resto por hash |
 
 Não há mais actions próprias: as Composite Actions e a lógica de build/release ficam no
@@ -88,17 +88,17 @@ jobs:
 ## Módulos Python
 
 Um módulo Python da Maria Cacau (biblioteca publicada no PyPI, como o `MC-DesignSystem`) usa dois
-wrappers daqui: `module-ci` (ruff, testes, build do pacote) e `module-release` (tag, GitHub Release
-e build do pacote). O módulo não usa o `pr-release` nem o `publish-release`: não há `pyproject.toml`
+wrappers daqui: `module-ci` (ruff, testes, build do pacote) e `module-release` (`ci` → `release`:
+os mesmos checks e, depois, tag, GitHub Release e build do pacote). O módulo não usa o `pr-release` nem o `publish-release`: não há `pyproject.toml`
 com versão, a **tag da última release é a fonte da versão** e o tipo vem do título do PR.
 
 | Wrapper | O que faz | Padrões da Maria Cacau |
 |---|---|---|
 | `module-ci` | Compila, roda `ruff check` e `ruff format --check`, os testes e um build do pacote (sem publicar) | ruff e build-check ligados, Python 3.13; `qt`, `install`, `tests-dir`, `artifacts`, `python-versions` e `os` repassados |
-| `module-release` | Lê o tipo do commit do merge (ou `release-type`), cria a tag e a GitHub Release, gera o pacote **a partir da tag** e o envia como artefato `python-dist` | tags sem prefixo (`1.0.0`), Python 3.13; expõe `released`, `version` e `tag` |
+| `module-release` | Roda o `ci` do commit (mesmos inputs do `module-ci`: `qt`, `install`, `tests-dir`, `artifacts`, `python-versions`, `os`; ruff e build-check ligados); depois lê o tipo do commit do merge (ou `release-type`), cria a tag e a GitHub Release, gera o pacote **a partir da tag** e o envia como artefato `python-dist` | tags sem prefixo (`1.0.0`), Python 3.13; expõe `released`, `version` e `tag` |
 
 Os dois não publicam no PyPI: o *trusted publishing* não funciona dentro de um Reusable Workflow,
-então o job `publish` fica no `release.yml` do próprio módulo.
+então o job `deploy` (PyPI) fica no `release.yml` do próprio módulo, depois do `release`.
 
 O `pre-merge` do módulo roda com `pr-title: true`: além da evidência do Notion, o título do PR
 precisa do tipo de release (`[KTK-1][MINOR] Título`, com `MAJOR`, `MINOR`, `PATCH` ou `NONE`).
@@ -114,8 +114,6 @@ name: ci
 
 on:
   pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -171,8 +169,7 @@ on:
         options: [patch, minor, major]
         default: patch
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   release:
@@ -182,12 +179,18 @@ jobs:
     uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/module-release.yml@v2
     with:
       release-type: ${{ inputs.release-type }}
+      qt: true
 
-  publish:
+  deploy:
     needs: release
     if: needs.release.outputs.released == 'true'
     runs-on: ubuntu-latest
-    environment: pypi
+    environment:
+      name: pypi
+      url: https://pypi.org/project/mc-designsystem/${{ needs.release.outputs.version }}
+    concurrency:
+      group: pypi-deploy
+      cancel-in-progress: false  # merges seguidos publicam em ordem; só um run pendente é mantido
     permissions:
       id-token: write
     steps:
@@ -255,7 +258,8 @@ Antes da primeira release, crie o environment `pypi` no repositório do módulo 
 Repositório **trunk-based** — sem branch `develop`, tudo flui direto pra `main` via PR. Releases
 são marcadas por tag (`v2`, `2.4.0`), nunca referenciadas por `@main` em produção.
 
-Subir a versão no `pyproject.toml` e fazer o merge na `main` dispara o `main.yml`: ele publica a
+Subir a versão no `pyproject.toml` e fazer o merge na `main` dispara o `main.yml` (`ci` → `release` →
+`deploy`): depois da auditoria dos workflows, ele publica a
 release com a tag da versão exata e move a tag de major (`v2`) para o mesmo commit — é por ela que
 os repos consumidores referenciam os workflows (`@v2`).
 

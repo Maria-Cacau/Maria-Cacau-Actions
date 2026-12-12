@@ -7,6 +7,30 @@ on:
         description: "major, minor ou patch numa execução manual. Vazio = lê o tipo do commit do merge"
         type: string
         default: ''
+      qt:
+        description: "ci: 'true' para testes Qt: bibliotecas do Qt no Linux e plataforma offscreen"
+        type: boolean
+        default: false
+      install:
+        description: "ci: alvo do pip install do projeto (vazio = não instala)"
+        type: string
+        default: '.[test]'
+      tests-dir:
+        description: "ci: pasta dos testes"
+        type: string
+        default: tests
+      artifacts:
+        description: "ci: glob de arquivos enviados quando os testes falham (ex.: diffs de imagem)"
+        type: string
+        default: ''
+      python-versions:
+        description: "ci: lista JSON de versões do Python"
+        type: string
+        default: '["3.13"]'
+      os:
+        description: "ci: lista JSON de runners"
+        type: string
+        default: '["ubuntu-latest"]'
     outputs:
       released:
         description: "'true' se a release foi feita (ou reaproveitada) e o pacote foi gerado"
@@ -18,6 +42,8 @@ on:
         description: Tag da release
         value: ${{ jobs.module-release.outputs.tag }}
 
+permissions: {}
+
 jobs:
   module-release:
     permissions:
@@ -28,3 +54,11 @@ jobs:
       tag-prefix: ''
       python-version: '3.13'
       release-type: ${{ inputs.release-type }}
+      ruff: true
+      build-check: true
+      qt: ${{ inputs.qt }}
+      install: ${{ inputs.install }}
+      tests-dir: ${{ inputs.tests-dir }}
+      artifacts: ${{ inputs.artifacts }}
+      python-versions: ${{ inputs.python-versions }}
+      os: ${{ inputs.os }}

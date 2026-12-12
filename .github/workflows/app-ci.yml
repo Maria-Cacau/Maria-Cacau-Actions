@@ -1,0 +1,54 @@
+name: app-ci
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: Runner do job
+        type: string
+        default: windows-2025
+      timeout:
+        description: Timeout do job em minutos
+        type: number
+        default: 15
+      package:
+        description: Pacote do app
+        type: string
+        default: maria_cacau
+      install:
+        description: "Alvo do pip install (use '.[test]' se o projeto tiver o extra test)"
+        type: string
+        default: '.'
+      import-exclude:
+        description: "Globs de módulos que a checagem de import ignora, um por linha"
+        type: string
+        default: ''
+      smoke-tests:
+        description: Pasta dos smoke tests (pulada se não existir)
+        type: string
+        default: tests/smoke
+      tests:
+        description: Pasta dos testes unitários (pulada se não existir)
+        type: string
+        default: tests
+      ruff:
+        description: Roda o ruff no pacote
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  app-ci:
+    permissions:
+      contents: read
+    uses: Kings-Platform/KingsActions/.github/workflows/pyqt-app-ci.yml@v2
+    with:
+      runs-on: ${{ inputs.runs-on }}
+      timeout: ${{ inputs.timeout }}
+      package: ${{ inputs.package }}
+      install: ${{ inputs.install }}
+      import-exclude: ${{ inputs.import-exclude }}
+      smoke-tests: ${{ inputs.smoke-tests }}
+      tests: ${{ inputs.tests }}
+      ruff: ${{ inputs.ruff }}

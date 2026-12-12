@@ -11,6 +11,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 
 - [Estrutura](#estrutura)
 - [Como consumir](#como-consumir)
+- [CI do app](#ci-do-app)
 - [Módulos Python](#módulos-python)
 - [Módulo de assets](#módulo-de-assets)
 - [Testes de UI (snapshots)](#testes-de-ui-snapshots)
@@ -89,6 +90,33 @@ jobs:
 > [!NOTE]
 > O `evidence-check` continua disponível (só a verificação, sem preencher o PR no Notion), mas foi
 > substituído pelo `pre-merge`. Ele agora exige `actions: write` em vez de `checks: write`.
+
+## CI do app
+
+O `app-ci` é a checagem rápida de PR do app PyQt (`Maria-Cacau-App`), no `windows-2025` (onde o Qt tem a
+plataforma real). Para no primeiro passo que falha, do mais barato ao mais caro: instalação, compilação
+(erro de sintaxe), import de todos os módulos do pacote, smoke tests, ruff e testes unitários. Os passos
+de smoke (`tests/smoke`) e de testes (`tests`, sem o smoke) são **pulados com um aviso** enquanto a pasta
+não existe: o fluxo pode entrar antes dos testes. Os detalhes de cada passo estão no
+[KingsActions](https://github.com/Kings-Platform/KingsActions#pyqt-apps).
+
+```yaml
+# ex: Maria-Cacau-App/.github/workflows/app-ci.yml
+name: app-ci
+
+on:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  app-ci:
+    permissions:
+      contents: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-ci.yml@v2
+    with:
+      install: .[test]   # só se o pyproject tiver o extra test; o padrão é `.`
+```
 
 ## Módulos Python
 
@@ -624,6 +652,10 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   <tr>
     <td><a href=".github/workflows/app-distribution.yml">app-distribution</a></td>
     <td>Valida versão/branch, gera o <code>.exe</code> via Nuitka e publica a release com o asset.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/app-ci.yml">app-ci</a></td>
+    <td>CI rápida do app PyQt no Windows: instala, compila, importa todos os módulos, smoke tests, ruff e testes unitários. Smoke e unitários são pulados (com aviso) enquanto a pasta não existe. Ver <a href="#ci-do-app">CI do app</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/app-dev-release.yml">app-dev-release</a></td>

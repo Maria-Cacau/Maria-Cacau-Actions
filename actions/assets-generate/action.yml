@@ -43,18 +43,13 @@ runs:
 
     # An empty input would override an input default, so the default pin lives here.
     - name: Install generator requirements
-      run: printf '%s\n' "${REQUIREMENTS:-fonttools==4.69.1}" > "$RUNNER_TEMP/assets-requirements.txt" && python -m pip install -r "$RUNNER_TEMP/assets-requirements.txt"
+      run: bash "$GITHUB_ACTION_PATH/requirements.sh"
       shell: bash
       env:
         REQUIREMENTS: ${{ inputs.requirements }}
 
     - name: Generate ${{ inputs.language }}
-      run: |
-        if [ -n "$COMMAND" ]; then
-          bash -c "$COMMAND"
-        else
-          python "$GENERATOR" --language "$LANGUAGE"
-        fi
+      run: bash "$GITHUB_ACTION_PATH/generate.sh"
       shell: bash
       env:
         GENERATOR: ${{ inputs.generator }}
@@ -64,12 +59,7 @@ runs:
     # Best effort: a generator without --json just leaves the output empty.
     - id: catalog
       name: Write catalog
-      run: |
-        if [ -f "$GENERATOR" ] && python "$GENERATOR" --json > "$RUNNER_TEMP/assets.json" 2>/dev/null; then
-          echo "path=$RUNNER_TEMP/assets.json" >> "$GITHUB_OUTPUT"
-        else
-          rm -f "$RUNNER_TEMP/assets.json"
-        fi
+      run: bash "$GITHUB_ACTION_PATH/catalog.sh"
       shell: bash
       env:
         GENERATOR: ${{ inputs.generator }}

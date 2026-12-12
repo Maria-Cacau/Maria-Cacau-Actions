@@ -1,0 +1,51 @@
+name: UI snapshot commands
+description: >
+  Validates the snapshot inputs and builds the setup, test and generate command lines the KingsActions
+  ui-snapshot workflows run. Expects the repository to be checked out (it looks for the test files).
+
+inputs:
+  install:
+    description: Target of pip install -e (empty = no install)
+    required: false
+    default: ''
+  fonts-command:
+    description: Command that checks the fonts before the tests (empty = skip)
+    required: false
+    default: ''
+  tests:
+    description: Snapshot test files, space separated
+    required: true
+  marker:
+    description: pytest marker of the snapshot tests
+    required: true
+  report:
+    description: Path of the JSON report the tests write
+    required: true
+
+outputs:
+  setup:
+    description: Setup command
+    value: ${{ steps.build.outputs.setup }}
+  test:
+    description: Compare command
+    value: ${{ steps.build.outputs.test }}
+  generate:
+    description: Regenerate command
+    value: ${{ steps.build.outputs.generate }}
+  enabled:
+    description: "'true' when every path in tests exists in the checkout"
+    value: ${{ steps.build.outputs.enabled }}
+
+runs:
+  using: composite
+  steps:
+    - id: build
+      name: Validate the inputs and build the commands
+      run: bash "$GITHUB_ACTION_PATH/build_commands.sh"
+      shell: bash
+      env:
+        UI_INSTALL: ${{ inputs.install }}
+        UI_FONTS: ${{ inputs.fonts-command }}
+        UI_TESTS: ${{ inputs.tests }}
+        UI_MARKER: ${{ inputs.marker }}
+        UI_REPORT: ${{ inputs.report }}

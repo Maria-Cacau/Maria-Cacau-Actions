@@ -34,6 +34,8 @@ jobs:
       released: ${{ inputs.released }}
       tag: ${{ inputs.tag }}
       # The same values as the Site job of module-pipeline.
+      # Same runner as the snapshots, so the images the site draws use the same fonts.
+      runs-on: windows-2025
       install: -e ".[docs]"
       command: python -m docs_site
       site-dir: build/docs-site/site

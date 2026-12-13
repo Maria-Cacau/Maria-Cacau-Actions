@@ -791,7 +791,7 @@ O `recheck`, o `evidence-sweep` e o `evidence` são os mesmos do [pipeline de do
 | `Verify` | Título do PR (só com `pr-title: true`), dependência de pré-release no `pyproject.toml` (PR para `main` ou `release/*`), auditoria dos workflows (zizmor, falha em `high`) e `ruff check` + `ruff format --check`. O ruff só lê o código e o `pyproject.toml`: instala a ferramenta, não o projeto. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título e dependência só em PR |
 | `Tests` | Em cada perna da matriz (`os` × `python-versions`): compila, roda os testes (`qt` opcional) e, só na primeira perna, builda o pacote sem publicar. É o que o `module-ci` rodava, menos o ruff | Depois do `Verify` |
 | `Snapshot` | O wrapper [`ui-snapshot`](#testes-de-ui-snapshots) no runner Windows: compara as imagens com os baselines, commita as novas como bot e pede aceite para as alteradas | PR, depois do `Verify`; roda também em rascunho |
-| `Site` | Monta o site de documentação (`python -m docs_site`) com os textos da wiki, usando a branch `pr-<n>` dela quando existe, e guarda o resultado como artefato. Não publica | PR, depois do `Verify`, só com `site: true` |
+| `Site` | Monta o site de documentação (`python -m docs_site`) com os textos da wiki, usando a branch `pr-<n>` dela quando existe, e guarda o resultado como artefato. Roda no runner do snapshot (Windows), para as imagens que ele gera saírem com a mesma fonte. Não publica | PR, depois do `Verify`, só com `site: true` |
 | `Evidence` | Rascunho passa; label `no-evidence` passa; senão exige EVD `Aprovada` na seção `Evidências`, e preenche o PR na evidência | PR, depois do `Verify` |
 | `Result` | Só verde se todos os anteriores passaram. Pulado só conta como verde para `Snapshot`, `Site` e `Evidence`, e só quando é pulado de verdade (push, ou módulo sem site); um `Verify` vermelho mantém o `Result` vermelho | Sempre |
 
@@ -871,7 +871,7 @@ job que depende dele:
 | `tests-dir` | `tests` | Pasta dos testes |
 | `artifacts` | vazio | Glob de arquivos enviados quando os testes falham (diffs de imagem) |
 | `python-versions`, `os` | `["3.13"]`, `["ubuntu-latest"]` | Matriz do `Tests`, listas JSON |
-| `snapshot-runs-on` | `windows-2025` | Runner do snapshot, fixado: os baselines dependem do sistema e das fontes |
+| `snapshot-runs-on` | `windows-2025` | Runner do `Snapshot` e do `Site`, fixado: os baselines dependem do sistema e das fontes |
 | `snapshot-fonts-command` | `python -m tests.support.snapshot --fonts` | Confere as fontes antes dos testes (vazio = pula) |
 | `snapshot-tests` | `tests/snapshots/test_snapshots.py` | Arquivos de teste de snapshot; se algum não existe, o `Snapshot` é pulado |
 | `snapshot-marker` | `snapshot` | Marker do pytest |

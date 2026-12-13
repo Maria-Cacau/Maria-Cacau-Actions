@@ -773,12 +773,14 @@ pessoa que o dispara. O padrão está no
 flowchart LR
   V[Verify] --> T[Tests] --> R[Result]
   V --> S[Snapshot] --> R
+  V --> D["Site (opcional)"] --> R
   V --> E[Evidence] --> R
 ```
 
 | Workflow | Para quê |
 |---|---|
-| [`module-pipeline`](.github/workflows/module-pipeline.yml) | Módulo Python: `Verify`, `Tests`, `Snapshot`, `Evidence` e `Result` |
+| [`module-pipeline`](.github/workflows/module-pipeline.yml) | Módulo Python: `Verify`, `Tests`, `Snapshot`, `Site` (opcional), `Evidence` e `Result` |
+| [`module-site-publish`](.github/workflows/module-site-publish.yml) | Publica o site de documentação do módulo no GitHub Pages, depois da release |
 
 O `recheck`, o `evidence-sweep` e o `evidence` são os mesmos do [pipeline de docs e assets](#pipeline-de-pr-docs-e-assets).
 
@@ -789,8 +791,9 @@ O `recheck`, o `evidence-sweep` e o `evidence` são os mesmos do [pipeline de do
 | `Verify` | Título do PR (só com `pr-title: true`), dependência de pré-release no `pyproject.toml` (PR para `main` ou `release/*`), auditoria dos workflows (zizmor, falha em `high`) e `ruff check` + `ruff format --check`. O ruff só lê o código e o `pyproject.toml`: instala a ferramenta, não o projeto. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título e dependência só em PR |
 | `Tests` | Em cada perna da matriz (`os` × `python-versions`): compila, roda os testes (`qt` opcional) e, só na primeira perna, builda o pacote sem publicar. É o que o `module-ci` rodava, menos o ruff | Depois do `Verify` |
 | `Snapshot` | O wrapper [`ui-snapshot`](#testes-de-ui-snapshots) no runner Windows: compara as imagens com os baselines, commita as novas como bot e pede aceite para as alteradas | PR, depois do `Verify`; roda também em rascunho |
+| `Site` | Monta o site de documentação (`python -m docs_site`) com os textos da wiki, usando a branch `pr-<n>` dela quando existe, e guarda o resultado como artefato. Não publica | PR, depois do `Verify`, só com `site: true` |
 | `Evidence` | Rascunho passa; label `no-evidence` passa; senão exige EVD `Aprovada` na seção `Evidências`, e preenche o PR na evidência | PR, depois do `Verify` |
-| `Result` | Só verde se todos os anteriores passaram. Pulado só conta como verde para `Snapshot` e `Evidence`, e só quando é pulado de verdade (push); um `Verify` vermelho mantém o `Result` vermelho | Sempre |
+| `Result` | Só verde se todos os anteriores passaram. Pulado só conta como verde para `Snapshot`, `Site` e `Evidence`, e só quando é pulado de verdade (push, ou módulo sem site); um `Verify` vermelho mantém o `Result` vermelho | Sempre |
 
 O `Tests` é um job, e não uma chamada ao `module-ci`, pelo mesmo motivo do `Python` no
 [`assets-pipeline`](#pipeline-de-pr-docs-e-assets): o grupo de `concurrency` do `python-module-ci` cancelaria a execução a
@@ -811,7 +814,7 @@ o comentário fixo, o checkbox, os labels e o aceite procuram, e por quê contin
 |---|---|---|
 | Comentário fixo | Marcador `<!-- ui-snapshot -->` escrito pelo bot, no PR | Igual: não depende de run, job ou check |
 | Checkbox de aceite | `issue_comment: edited` no arquivo `ui-snapshot-accept.yml` da `main` do consumidor | Igual: é outro workflow e lê o comentário, não o pipeline |
-| Labels `snapshots:accept` e `snapshots:all` | Evento `pull_request: labeled`, lido pelo próprio aceite | Igual. O `pr.yml` **não** escuta `labeled` |
+| Labels `snapshots:accept` e `snapshots:all` | Evento `pull_request: labeled`, lido pelo próprio aceite | Opcional: só vale se o `ui-snapshot-accept.yml` do consumidor escutar `labeled`, e aí cada label posta no PR vira uma execução extra. O `MC-DesignSystem` usa só o checkbox |
 | Imagens do comentário | Branch órfã `snapshots-preview`, pasta `<pr>/<run>/<id>/` | O `<run>` agora é a execução do `pr.yml`; só muda o número |
 | Link `Execução` do comentário | `GITHUB_RUN_ID` | Aponta para a execução do pipeline inteiro |
 | Artefato `ui-snapshot` | Nome fixo, 7 dias | Reexecutar o `Snapshot` na mesma execução (o `Verify` reexecutado leva os jobs seguintes junto) substitui o artefato; o upload do KingsActions precisa de `overwrite`, senão o segundo falha |
@@ -852,7 +855,7 @@ job que depende dele:
 | Título editado | `Verify`, passo `PR title` | O `recheck` reexecuta o `Verify` quando o veredito muda. **Reexecutar o `Verify` reexecuta os jobs depois dele** (`Tests`, `Snapshot`, `Evidence`, `Result`) |
 | Descrição editada, EVD aprovada no Notion | `Evidence` | O `recheck` e o `evidence-sweep` reexecutam só o `Evidence` e o `Result` |
 | Label `no-evidence` | `Evidence` | Não dispara nada: reexecute o job `Evidence` (*Re-run job*) ou edite a descrição |
-| Label `snapshots:accept` ou `snapshots:all` | O `ui-snapshot-accept` | É o aceite; não precisa reexecutar nada |
+| Label `snapshots:accept` ou `snapshots:all` | O `ui-snapshot-accept`, se o consumidor escutar labels | É o aceite; não precisa reexecutar nada |
 | Saída de rascunho | `Evidence` | `ready_for_review` roda o pipeline de novo |
 
 ### Inputs
@@ -874,6 +877,7 @@ job que depende dele:
 | `snapshot-marker` | `snapshot` | Marker do pytest |
 | `snapshot-baselines` | `tests/snapshots` | Única pasta que vira commit |
 | `snapshot-report` | `snapshot-report.json` | Relatório JSON dos testes de snapshot |
+| `site` | `false` | `true` também monta o site de documentação, sem publicar |
 
 Secrets: `notion-token` (obrigatório, leitura), `notion-sync-token` (opcional; sem ele o PR não é
 preenchido na evidência) e `actions-bot-private-key` (sem ela o commit dos baselines não dispara o
@@ -961,6 +965,30 @@ jobs:
 
 O `ui-snapshot-accept.yml`, o `release.yml`, o `dev-release.yml`, o `wiki-sync.yml`, o `code-standardize.yml` e o `zizmor.yml` ficam como estão.
 
+### Site de documentação no GitHub Pages
+
+No PR, `site: true` no `pr.yml` monta o site. Para publicar, o `release.yml` do módulo ganha um job
+depois da release:
+
+```yaml
+  site:
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    permissions:
+      contents: read
+      pull-requests: read
+      pages: write
+      id-token: write
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/module-site-publish.yml@v2
+    with:
+      released: ${{ needs.release.outputs.released }}
+      tag: ${{ needs.release.outputs.tag }}
+```
+
+- Monta a partir da tag da release e espera o `wiki-sync` daquele merge, para os textos não saírem antigos
+- Nunca liga o Pages. Antes do primeiro uso, o dono liga em Settings → Pages → Source: GitHub Actions;
+  enquanto está desligado, o job falha e diz isso
+
 ### O que o consumidor apaga
 
 | Arquivo | Por quê |
@@ -983,8 +1011,6 @@ check obrigatório e passa a valer, porque o `Result` o inclui.
   as épicas antigas, ou a épica recebe a `main` antes
 - O `Snapshot` roda no Windows em todo evento do PR, rascunho inclusive, como o `ui-snapshot` já fazia
 - Um módulo sem `tests/snapshots/test_snapshots.py` passa pelo `Snapshot` sem rodar nada
-- O aceite por label (`snapshots:accept`, `snapshots:all`) escuta `pull_request: labeled` no `ui-snapshot-accept.yml`:
-  cada label adicionado vira uma execução pulada desse workflow (o filtro está no `if` do job, e o GitHub não filtra label no gatilho)
 
 ## Pipeline de PR: app
 
@@ -1633,7 +1659,11 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/module-pipeline.yml">module-pipeline</a></td>
-    <td>Pipeline de PR de módulo Python com testes de UI num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, ruff), <code>Tests</code>, <code>Snapshot</code> e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-módulo-python">Pipeline de PR de módulo</a>.</td>
+    <td>Pipeline de PR de módulo Python com testes de UI num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, ruff), <code>Tests</code>, <code>Snapshot</code>, <code>Site</code> (opcional) e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-módulo-python">Pipeline de PR de módulo</a>.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/module-site-publish.yml">module-site-publish</a></td>
+    <td>Publica o site de documentação de um módulo no GitHub Pages depois da release, a partir da tag e com a wiki já sincronizada. Nunca liga o Pages. Ver <a href="#site-de-documentação-no-github-pages">Site de documentação</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/app-pipeline.yml">app-pipeline</a></td>

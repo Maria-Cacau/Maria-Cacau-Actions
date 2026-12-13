@@ -1,31 +1,77 @@
 name: pr
 
-# edited, labeled and unlabeled re-evaluate the title check when the title or the no-version label changes.
+# Um grafo por PR: Verify (título, auditoria dos workflows) -> Tests -> Result. O Result é o único
+# check a exigir. O main.yml chama este arquivo como o `ci` de cada push na main.
+
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+  workflow_call:
+
+concurrency:
+  group: pr-${{ github.workflow }}-${{ github.ref }}
+  # Só o push mais novo de um PR substitui a execução anterior: na main toda execução termina, senão a release é pulada.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
 jobs:
-  workflow-audit:
-    uses: ./.github/workflows/workflow-audit.yml
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
+    # Todo passo roda depois do checkout, então uma execução lista todos os problemas; qualquer falha falha o job.
+    steps:
+      - id: checkout
+        name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-  # Bats tests of the scripts behind the Composite Actions in actions/.
+      # O commit de squash tem o título do PR como assunto e carrega o tipo de release: `[KTK-1][MINOR] Título`.
+      # O nome do passo é lido pela action pr-title-recheck para separar falha de título das demais.
+      - name: PR title
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' }}
+        uses: Kings-Platform/KingsActions/actions/pr-title-check@v2
+        with:
+          title: ${{ github.event.pull_request.title }}
+          live-title: 'true'
+          pr-number: ${{ github.event.pull_request.number }}
+
+      - name: Workflow audit
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: Kings-Platform/KingsActions/actions/zizmor@v2
+        with:
+          min-severity: high
+
+  # Testes Bats dos scripts por trás das Composite Actions em actions/.
   tests:
+    name: Tests
+    needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - id: checkout
+        name: Checkout
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: Kings-Platform/KingsActions/actions/shell-unit-test@v2
 
-  # The squash commit subject is the PR title and carries the release type: `[KTK-1][MINOR] Título`.
-  pr-title:
-    permissions:
-      pull-requests: read
-    uses: Kings-Platform/KingsActions/.github/workflows/pr-title.yml@v2
+      - name: Bats
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: Kings-Platform/KingsActions/actions/shell-unit-test@v2
+
+  result:
+    name: Result
+    needs: [verify, tests]
+    # always(): um job anterior que falhou ou foi pulado ainda precisa gerar este check, e ele precisa ficar vermelho.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check the jobs
+        uses: Kings-Platform/KingsActions/actions/jobs-result@v2
+        with:
+          needs: ${{ toJSON(needs) }}

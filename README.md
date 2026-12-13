@@ -30,7 +30,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 |---|---|
 | `.github/workflows/` | Wrappers (`on: workflow_call`) que chamam o workflow de mesmo nome do [KingsActions](https://github.com/Kings-Platform/KingsActions) (`@v2`) com os valores da Maria Cacau. O contrato (inputs, outputs) é o que os repos consumidores usam e não muda |
 | `actions/assets-generate/` | Composite Action que roda o gerador do módulo de assets. Ver [Módulo de assets](#módulo-de-assets) |
-| `.github/workflows/main.yml`, `pr.yml` | CI do próprio repo: a cada merge na `main`, `ci` (auditoria dos workflows) → `release` (versão pelo título do PR) → `deploy` (move a tag de major); e, em todo PR, a auditoria dos workflows e o check do título |
+| `.github/workflows/main.yml`, `pr.yml` | CI do próprio repo. O `pr.yml` é um grafo só, `Verify` (título do PR e auditoria dos workflows) → `Tests` (Bats) → `Result`, e `Result` é o único check a exigir; o `title-recheck.yml` roda `Verify` de novo quando uma edição do título muda o veredito. A cada merge na `main`, o `main.yml` roda `ci` (o `pr.yml`) → `release` (versão pelo título do PR) → `deploy` (move a tag de major) |
 | `zizmor.yml` | Política do zizmor: actions do GitHub e do KingsActions por tag, o resto por hash |
 
 A única action própria é a `assets-generate`: as demais Composite Actions e a lógica de build/release

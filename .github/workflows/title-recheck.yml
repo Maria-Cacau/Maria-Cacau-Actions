@@ -1,9 +1,9 @@
 name: title-recheck
 
-# Roda de novo o check do título do pr.yml quando uma edição ou um label muda o veredito. Nunca é check obrigatório.
+# Roda de novo o check do título do pr.yml quando a edição do título muda o veredito. Nunca é check obrigatório.
 on:
   pull_request:
-    types: [edited, labeled, unlabeled]
+    types: [edited]
 
 permissions: {}
 

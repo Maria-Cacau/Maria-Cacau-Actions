@@ -515,6 +515,41 @@ jobs:
       notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
 ```
 
+### Eval de docs
+
+O `docs-eval` confere se uma IA encontra e aplica as regras lendo só o repositório. Cada caso em
+`evals/*.yaml` tem pergunta, pontos esperados e fontes (globs dos docs que devem bastar). A IA
+responde com `Read`, `Grep` e `Glob`, e um modelo juiz confere os pontos.
+
+| Input | Padrão | O que faz |
+|---|---|---|
+| `model` | `haiku` | Modelo que responde; `sonnet` é a opção mais forte e mais cara |
+| `runs` / `min-pass` | `3` / `2` | Execuções por caso e quantas precisam passar |
+| `changed-only` | `true` | No PR, só os casos cujas fontes ou arquivo de caso mudaram |
+| `max-cost-usd` | `2` | Teto de custo da execução |
+| `fail-on-error` | `false` | Reprova o job quando um caso falha; por padrão só reporta |
+
+- Caso cujas fontes ainda não existem é pulado, não reprovado
+- O resultado sai no resumo do job, com o custo por caso
+- Usa o secret `CLAUDE_CODE_OAUTH_TOKEN` da org (consome o limite do plano)
+
+```yaml
+# ex: Maria-Cacau-Docs/.github/workflows/docs-eval.yml
+name: docs-eval
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  docs-eval:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/docs-eval.yml@v2
+    secrets:
+      claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+```
+
 ```yaml
 # ex: Maria-Cacau-Docs/.github/workflows/workflow-audit.yml
 name: workflow-audit
@@ -798,6 +833,10 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   <tr>
     <td><a href=".github/workflows/docs-ci.yml">docs-ci</a></td>
     <td>CI de repositório só de Markdown, sem rede: links relativos e âncoras (lychee offline) e estrutura (markdownlint, com a config do repo ou a padrão leve). Ver <a href="#repositório-de-docs">Repositório de docs</a>.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/docs-eval.yml">docs-eval</a></td>
+    <td>Eval de repositório de docs: uma IA (Haiku por padrão, Sonnet por input) responde os casos de <code>evals/</code> lendo só o repo, e um juiz confere os pontos esperados. Ver <a href="#eval-de-docs">Eval de docs</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/wiki-sync.yml">wiki-sync</a></td>

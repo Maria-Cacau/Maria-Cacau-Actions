@@ -17,6 +17,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 - [Repositório de docs](#repositório-de-docs)
 - [Wiki publicada no merge](#wiki-publicada-no-merge)
 - [Testes de UI (snapshots)](#testes-de-ui-snapshots)
+- [Instalador do app](#instalador-do-app)
 - [Escrita como Kings Actions Bot](#escrita-como-kings-actions-bot)
 - [Versionamento](#versionamento)
 - [Validação](#validação)
@@ -728,6 +729,28 @@ passar em silêncio.
 > Use sempre **squash merge**, com a mensagem do squash igual ao título do PR: é o assunto do commit
 > que carrega o tipo. Editar o assunto no botão de merge e apagar o tipo falha o `release`.
 
+### Instalador do app
+
+Os wrappers `app-distribution`, `app-dev-release` e `app-snapshot` aceitam, além dos inputs de build,
+os inputs abaixo e repassam ao KingsActions. Por padrão nada muda: o `.exe` solto é publicado como antes.
+
+| Input / secret | Tipo | Padrão | O que faz |
+|---|---|---|---|
+| `installer` | boolean | `false` | `true` gera o app em modo standalone, empacota com Inno Setup (instalador por usuário), zipa e publica o zip com um `latest.json` assinado ao lado |
+| `app-id` | string | `''` | GUID estável que identifica o app no instalador (o mesmo em toda release); obrigatório com `installer: true` |
+| `release-signing-key` | secret, opcional | — | Chave privada Ed25519 (PEM ou base64 dos 32 bytes) que assina o `latest.json`; obrigatória com `installer: true` |
+
+```yaml
+# ex: Maria-Cacau-App/.github/workflows/main.yml
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-distribution.yml@v2
+    with:
+      installer: true
+      app-id: 00000000-0000-0000-0000-000000000000
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+      release-signing-key: ${{ secrets.RELEASE_SIGNING_KEY }}
+```
+
 ### Escrita como Kings Actions Bot
 
 As branches `main`, `develop` e `epic/**` têm rulesets que só o GitHub App **Kings Actions Bot** pode
@@ -800,7 +823,7 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/app-distribution.yml">app-distribution</a></td>
-    <td>Valida versão/branch, gera o <code>.exe</code> via Nuitka e publica a release com o asset.</td>
+    <td>Valida versão/branch, gera o <code>.exe</code> via Nuitka e publica a release com o asset. Com <code>installer: true</code> (e <code>app-id</code> + secret <code>release-signing-key</code>) gera um instalador Windows por usuário e publica o zip com um <code>latest.json</code> assinado. Ver <a href="#instalador-do-app">Instalador do app</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/app-ci.yml">app-ci</a></td>
@@ -808,7 +831,7 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/app-dev-release.yml">app-dev-release</a></td>
-    <td>Gera o <code>.exe</code> de qualquer branch e publica como pre-release <code>X.Y.Z-dev.&lt;run&gt;</code> (X.Y.Z = a próxima versão), para validação antes da release.</td>
+    <td>Gera o <code>.exe</code> de qualquer branch e publica como pre-release <code>X.Y.Z-dev.&lt;run&gt;</code> (X.Y.Z = a próxima versão), para validação antes da release. Aceita os mesmos inputs de instalador do <code>app-distribution</code>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/app-snapshot.yml">app-snapshot</a></td>

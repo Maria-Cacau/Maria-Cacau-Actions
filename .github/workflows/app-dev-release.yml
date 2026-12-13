@@ -13,9 +13,22 @@ on:
         required: false
         type: boolean
         default: false
+      installer:
+        description: "'true' pra publicar um instalador Windows por usuário (Inno Setup) com o latest.json assinado ao lado. Exige app-id e o secret release-signing-key"
+        required: false
+        type: boolean
+        default: false
+      app-id:
+        description: "GUID estável que identifica o app no instalador (o mesmo em toda release). Obrigatório com installer true"
+        required: false
+        type: string
+        default: ''
     secrets:
       actions-bot-private-key:
         description: Chave privada do GitHub App Kings Actions Bot; sem ela as escritas (push, tag, release, PR) usam o token padrão e esbarram nos rulesets
+        required: false
+      release-signing-key:
+        description: Chave privada Ed25519 (PEM ou base64 dos 32 bytes) que assina o latest.json; obrigatória com installer true
         required: false
 
 permissions: {}
@@ -29,6 +42,8 @@ jobs:
     with:
       bump: ${{ inputs.bump }}
       clear-cache: ${{ inputs.clear-cache }}
+      installer: ${{ inputs.installer }}
+      app-id: ${{ inputs.app-id }}
       tag-prefix: ''
       build-args: build
       plugins: pyqt6
@@ -37,3 +52,4 @@ jobs:
       include-package-data: tzdata
     secrets:
       actions-bot-private-key: ${{ secrets.actions-bot-private-key }}
+      release-signing-key: ${{ secrets.release-signing-key }}

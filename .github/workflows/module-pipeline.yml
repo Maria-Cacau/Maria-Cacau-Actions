@@ -1,0 +1,266 @@
+name: module-pipeline
+
+# One graph for a Python UI module: Verify (PR title, dev dependency check, workflow audit, ruff) ->
+# Tests, Snapshot and Evidence in parallel -> Result. Tests is the matrix of python-module-ci written
+# out as a job: calling python-module-ci would add its own concurrency group, which cancels a run on
+# any event of the PR, not only on a new commit. Snapshot is the ui-snapshot wrapper, so a module
+# without snapshot tests skips it. Result is the one job to require.
+
+on:
+  workflow_call:
+    inputs:
+      pr-title:
+        description: "'true' também exige o tipo de release no título do PR (ex.: [KTK-1][MINOR] Título)"
+        required: false
+        type: boolean
+        default: false
+      dev-dependency-check:
+        description: "'true' também falha o PR para main ou release/* se o pyproject.toml fixa dependência de pré-release (-dev, .devN)"
+        required: false
+        type: boolean
+        default: true
+      extra-patterns:
+        description: "Regexes extras (uma por linha) somadas aos padrões de pré-release, ex.: \\.charlie"
+        required: false
+        type: string
+        default: ''
+      ruff-version:
+        description: Versão do ruff (lint e formatação, no Verify)
+        required: false
+        type: string
+        default: '0.17.7'
+      qt:
+        description: "'true' para testes Qt: bibliotecas do Qt no Linux e plataforma offscreen"
+        required: false
+        type: boolean
+        default: false
+      install:
+        description: "Alvo do pip install do projeto, nos testes e no snapshot (vazio = não instala)"
+        required: false
+        type: string
+        default: '.[test]'
+      tests-dir:
+        description: Pasta dos testes
+        required: false
+        type: string
+        default: tests
+      artifacts:
+        description: "Glob de arquivos enviados quando os testes falham (ex.: diffs de imagem)"
+        required: false
+        type: string
+        default: ''
+      python-versions:
+        description: "Lista JSON de versões do Python dos testes"
+        required: false
+        type: string
+        default: '["3.13"]'
+      os:
+        description: "Lista JSON de runners dos testes"
+        required: false
+        type: string
+        default: '["ubuntu-latest"]'
+      snapshot-runs-on:
+        description: Runner do snapshot; fixado porque os baselines dependem do sistema e das fontes
+        required: false
+        type: string
+        default: windows-2025
+      snapshot-fonts-command:
+        description: "Confere as fontes antes dos testes de snapshot (vazio = pula)"
+        required: false
+        type: string
+        default: python -m tests.support.snapshot --fonts
+      snapshot-tests:
+        description: "Arquivos de teste de snapshot, separados por espaço; se não existem, o Snapshot é pulado"
+        required: false
+        type: string
+        default: tests/snapshots/test_snapshots.py
+      snapshot-marker:
+        description: Marker do pytest dos testes de snapshot
+        required: false
+        type: string
+        default: snapshot
+      snapshot-baselines:
+        description: Pasta das imagens de referência; o único caminho que vira commit
+        required: false
+        type: string
+        default: tests/snapshots
+      snapshot-report:
+        description: Caminho do relatório JSON que os testes de snapshot escrevem
+        required: false
+        type: string
+        default: snapshot-report.json
+    secrets:
+      notion-token:
+        description: Token da integração do Notion, somente leitura
+        required: true
+      notion-sync-token:
+        description: Token da integração do Notion com escrita na base de evidências; sem ele o PR não é preenchido na evidência
+        required: false
+      actions-bot-private-key:
+        description: Chave privada do GitHub App Kings Actions Bot. O commit dos baselines é feito por ele, e só um push do bot dispara o pipeline de novo; sem ela o PR fica sem checks depois do commit
+        required: false
+
+# Events fired together (opened, ready for review) wait in line; only a new commit replaces the run
+# still going, and never on a push (the group is the run itself, and the flag is off).
+concurrency:
+  group: module-pipeline-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    # Every step runs once the checkout worked, so one run lists every problem; any failure fails the job.
+    steps:
+      - id: checkout
+        name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The step name is read by the pr-title-recheck action to tell a title failure from the others.
+      - name: PR title
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' && inputs.pr-title }}
+        uses: Kings-Platform/KingsActions/actions/pr-title-check@v2
+        with:
+          title: ${{ github.event.pull_request.title }}
+          live-title: 'true'
+          pr-number: ${{ github.event.pull_request.number }}
+
+      - name: Workflow audit
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: Kings-Platform/KingsActions/actions/zizmor@v2
+        with:
+          min-severity: high
+
+      - id: python
+        name: Setup Python
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      # The action itself skips a PR whose base is not main or release/*.
+      - name: Dev dependency check
+        if: ${{ !cancelled() && steps.python.outcome == 'success' && github.event_name == 'pull_request' && inputs.dev-dependency-check }}
+        uses: Kings-Platform/KingsActions/actions/dev-dependency-check@v2
+        with:
+          extra-patterns: ${{ inputs.extra-patterns }}
+          base-ref: ${{ github.base_ref }}
+
+      # Ruff reads the source as text and the pyproject.toml settings: it needs the tool, not the project.
+      - id: ruff
+        name: Ruff install
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: python -m pip install "ruff==$RUFF_VERSION"
+        shell: bash
+        env:
+          RUFF_VERSION: ${{ inputs.ruff-version }}
+
+      - name: Ruff lint
+        if: ${{ !cancelled() && steps.ruff.outcome == 'success' }}
+        run: ruff check .
+        shell: bash
+
+      - name: Ruff format
+        if: ${{ !cancelled() && steps.ruff.outcome == 'success' }}
+        run: ruff format --check .
+        shell: bash
+
+  tests:
+    name: Tests
+    needs: verify
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os) }}
+        python-version: ${{ fromJSON(inputs.python-versions) }}
+    steps:
+      # Full history: the tests may build or import a package whose version comes from git tags.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: Kings-Platform/KingsActions/actions/python-check@v2
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - uses: Kings-Platform/KingsActions/actions/python-unit-test@v2
+        with:
+          python-version: ${{ matrix.python-version }}
+          install: ${{ inputs.install }}
+          tests-dir: ${{ inputs.tests-dir }}
+          qt: ${{ inputs.qt }}
+          artifacts: ${{ inputs.artifacts }}
+
+      # One leg is enough: the build does not depend on the matrix.
+      - name: python-package-build
+        if: >-
+          matrix.os == fromJSON(inputs.os)[0] &&
+          matrix.python-version == fromJSON(inputs.python-versions)[0]
+        uses: Kings-Platform/KingsActions/actions/python-package-build@v2
+        with:
+          python-version: ${{ matrix.python-version }}
+          artifact-name: ''
+
+  # Runs on a draft too, as the standalone snapshot did. A module with no snapshot tests ends green
+  # inside the wrapper, which has its own notice. A push has no PR to compare or comment on.
+  snapshot:
+    name: Snapshot
+    needs: verify
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/ui-snapshot.yml@v2
+    with:
+      runs-on: ${{ inputs.snapshot-runs-on }}
+      install: ${{ inputs.install }}
+      fonts-command: ${{ inputs.snapshot-fonts-command }}
+      tests: ${{ inputs.snapshot-tests }}
+      marker: ${{ inputs.snapshot-marker }}
+      baselines: ${{ inputs.snapshot-baselines }}
+      report: ${{ inputs.snapshot-report }}
+    secrets:
+      actions-bot-private-key: ${{ secrets.actions-bot-private-key }}
+
+  # The job name `Evidence` is what the sweep and the recheck look for. A push has no description to read.
+  evidence:
+    name: Evidence
+    needs: verify
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      actions: write
+      pull-requests: read
+      contents: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/evidence.yml@v2
+    secrets:
+      notion-token: ${{ secrets.notion-token }}
+      notion-sync-token: ${{ secrets.notion-sync-token }}
+
+  result:
+    name: Result
+    needs: [verify, tests, snapshot, evidence]
+    # always(): a failed or skipped job upstream must still produce this check, and it must be red.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      # Snapshot and Evidence are skipped only by their own `if` (a push) or because Verify failed,
+      # and then Verify itself is red; a cancelled job is not "skipped". A failed snapshot, pending or
+      # not, is a failure of the Snapshot job.
+      - name: Check the jobs
+        uses: Kings-Platform/KingsActions/actions/jobs-result@v2
+        with:
+          needs: ${{ toJSON(needs) }}
+          allow-skipped: snapshot, evidence

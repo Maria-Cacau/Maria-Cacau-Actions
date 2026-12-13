@@ -16,6 +16,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 - [Módulo de assets](#módulo-de-assets)
 - [Repositório de docs](#repositório-de-docs)
 - [Pipeline de PR: docs e assets](#pipeline-de-pr-docs-e-assets)
+- [Pipeline de PR: módulo Python](#pipeline-de-pr-módulo-python)
 - [Wiki publicada no merge](#wiki-publicada-no-merge)
 - [Testes de UI (snapshots)](#testes-de-ui-snapshots)
 - [Instalador do app](#instalador-do-app)
@@ -135,6 +136,8 @@ com versão, a **tag da última release é a fonte da versão** e o tipo vem do 
 | `module-dev-release` | Pre-release de qualquer branch (execução manual): roda o `ci` do commit (mesmos inputs do `module-ci`), cria a tag e a GitHub pre-release `X.Y.Z-dev.N` e gera o pacote **a partir da tag** (artefato `python-dist`); ver [Dev release de módulo](#dev-release-de-módulo) | tags sem prefixo, Python 3.13; expõe `version` e `tag` |
 | `module-release` | Roda o `ci` do commit (mesmos inputs do `module-ci`: `qt`, `install`, `tests-dir`, `artifacts`, `python-versions`, `os`; ruff e build-check ligados); depois lê o tipo do commit do merge (ou `release-type`), cria a tag e a GitHub Release, gera o pacote **a partir da tag** e o envia como artefato `python-dist` | tags sem prefixo (`1.0.0`), Python 3.13; expõe `released`, `version` e `tag` |
 
+Num PR, o módulo migra do `module-ci`, do `pre-merge` e do `ui-snapshot` para o
+[pipeline de PR de módulo](#pipeline-de-pr-módulo-python); os três wrappers continuam valendo para quem ainda não migrou.
 Os wrappers de release e de dev release não publicam no PyPI: o *trusted publishing* não funciona dentro de um Reusable Workflow,
 então o job `deploy` (PyPI) fica no `release.yml` do próprio módulo, depois do `release`.
 
@@ -749,6 +752,231 @@ jobs:
 - Enquanto uma branch aberta ainda tem o `pre-merge.yml` antigo rodando em `pull_request`, o sweep e o `recheck` listam `pr.yml, pre-merge.yml`
 - Os pipelines chamam `evidence.yml@v2` deste repo: só funcionam depois que a major `v2` se move para a versão que os traz
 
+## Pipeline de PR: módulo Python
+
+Um módulo Python com testes de UI (o `MC-DesignSystem`) tem **um** workflow por PR, o `pr.yml` do
+consumidor, que chama o `module-pipeline`. Ele reúne o que hoje são quatro arquivos (`ci`,
+`pre-merge`, `ui-snapshot`, `workflow-audit`); o `ui-snapshot-accept` continua separado, porque é uma
+pessoa que o dispara. O padrão está no
+[README dos fluxos do KingsActions](https://github.com/Kings-Platform/KingsActions/blob/main/.github/workflows/README.md).
+
+```mermaid
+flowchart LR
+  V[Verify] --> T[Tests] --> R[Result]
+  V --> S[Snapshot] --> R
+  V --> E[Evidence] --> R
+```
+
+| Workflow | Para quê |
+|---|---|
+| [`module-pipeline`](.github/workflows/module-pipeline.yml) | Módulo Python: `Verify`, `Tests`, `Snapshot`, `Evidence` e `Result` |
+
+O `recheck`, o `evidence-sweep` e o `evidence` são os mesmos do [pipeline de docs e assets](#pipeline-de-pr-docs-e-assets).
+
+### O que cada job faz
+
+| Job | Faz | Roda |
+|---|---|---|
+| `Verify` | Título do PR (só com `pr-title: true`), dependência de pré-release no `pyproject.toml` (PR para `main` ou `release/*`), auditoria dos workflows (zizmor, falha em `high`) e `ruff check` + `ruff format --check`. O ruff só lê o código e o `pyproject.toml`: instala a ferramenta, não o projeto. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título e dependência só em PR |
+| `Tests` | Em cada perna da matriz (`os` × `python-versions`): compila, roda os testes (`qt` opcional) e, só na primeira perna, builda o pacote sem publicar. É o que o `module-ci` rodava, menos o ruff | Depois do `Verify` |
+| `Snapshot` | O wrapper [`ui-snapshot`](#testes-de-ui-snapshots) no runner Windows: compara as imagens com os baselines, commita as novas como bot e pede aceite para as alteradas | PR, depois do `Verify`; roda também em rascunho |
+| `Evidence` | Rascunho passa; label `no-evidence` passa; senão exige EVD `Aprovada` na seção `Evidências`, e preenche o PR na evidência | PR, depois do `Verify` |
+| `Result` | Só verde se todos os anteriores passaram. Pulado só conta como verde para `Snapshot` e `Evidence`, e só quando é pulado de verdade (push); um `Verify` vermelho mantém o `Result` vermelho | Sempre |
+
+O `Tests` é um job, e não uma chamada ao `module-ci`, pelo mesmo motivo do `Python` no
+[`assets-pipeline`](#pipeline-de-pr-docs-e-assets): o grupo de `concurrency` do `python-module-ci` cancelaria a execução a
+cada evento do PR. Por isso o ruff saiu do `Tests` e foi para o `Verify`: roda uma vez, em segundos, e
+não precisa do projeto instalado.
+
+**Nomes dos checks.** Com o job do consumidor chamado `pipeline`: `pipeline / Verify`, `pipeline / Tests`
+(uma entrada por perna da matriz), `pipeline / Snapshot / commands`, `pipeline / Snapshot / snapshot / snapshot`,
+`pipeline / Evidence / evidence / evidence` e `pipeline / Result`. **O único a exigir é
+`pipeline / Result`**: nenhum outro nome depende da matriz ou do snapshot existir.
+
+### Snapshot: o que mudou de lugar e o que não mudou
+
+O fluxo é o do [`ui-snapshot`](#testes-de-ui-snapshots), sem alteração; só muda quem o chama. O que
+o comentário fixo, o checkbox, os labels e o aceite procuram, e por quê continuam valendo dentro do pipeline:
+
+| Peça | Como é encontrada | No pipeline |
+|---|---|---|
+| Comentário fixo | Marcador `<!-- ui-snapshot -->` escrito pelo bot, no PR | Igual: não depende de run, job ou check |
+| Checkbox de aceite | `issue_comment: edited` no arquivo `ui-snapshot-accept.yml` da `main` do consumidor | Igual: é outro workflow e lê o comentário, não o pipeline |
+| Labels `snapshots:accept` e `snapshots:all` | Evento `pull_request: labeled`, lido pelo próprio aceite | Igual. O `pr.yml` **não** escuta `labeled` |
+| Imagens do comentário | Branch órfã `snapshots-preview`, pasta `<pr>/<run>/<id>/` | O `<run>` agora é a execução do `pr.yml`; só muda o número |
+| Link `Execução` do comentário | `GITHUB_RUN_ID` | Aponta para a execução do pipeline inteiro |
+| Artefato `ui-snapshot` | Nome fixo, 7 dias | Reexecutar o `Snapshot` na mesma execução (o `Verify` reexecutado leva os jobs seguintes junto) substitui o artefato; o upload do KingsActions precisa de `overwrite`, senão o segundo falha |
+| Commit de baselines | O bot (`snapshot-commit`) na branch do PR | O push é um `synchronize`: roda o pipeline inteiro de novo e cancela a execução em andamento |
+
+Nada procura o `Snapshot` por nome de workflow, de job ou de check. Quem procura por nome são o
+`recheck` e o sweep, e só pelos jobs `Verify` e `Evidence`.
+
+| O que o `Snapshot` encontra | `Snapshot` | Depois |
+|---|---|---|
+| Tudo igual | Verde. Um comentário que ainda pedia aceite é reescrito como "sem diferenças" | |
+| Só imagens novas | Gera, prova com uma segunda execução, commita como bot, põe o label `new-components` e comenta | O commit dispara o pipeline do commit novo; o `Result` que vale é o dele |
+| Imagens alteradas ou com erro | Vermelho, comentário com antes, depois, diff e o checkbox | `Result` vermelho até alguém aceitar |
+| Sem arquivos de teste de snapshot | O `commands` avisa e o `Snapshot` termina verde sem rodar | Verde |
+| PR de fork | Só compara e escreve o resumo da execução; nada é commitado nem comentado, e imagem nova também reprova | |
+
+**Aceitar.** O `ui-snapshot-accept` regenera, prova, commita como bot e reescreve o comentário. O commit
+é um push novo, então o pipeline roda inteiro no commit novo e o `Result` vermelho que ficou é o do
+commit antigo, que o PR já não mostra. Dois casos não passam por esse caminho:
+
+- **Sem a chave do bot** (`actions-bot-private-key`), o commit sai com o token padrão do Actions, que
+  não dispara workflow: o commit novo fica sem nenhum check e o PR espera um `Result` que não chega.
+- **Aceite que não muda nenhum arquivo** (o comentário diz "Nenhuma alteração de referência pendente"):
+  não há commit novo, então o `Result` vermelho continua o do commit atual. Use *Re-run failed jobs*: o
+  `Snapshot` compara de novo e o `Result` é refeito.
+
+O aceite não roda para PR de fork nem para PR cuja branch é `main`, `develop` ou `epic/**`: num PR de
+`epic/**` o `Snapshot` vermelho não tem aceite pelo bot, e as imagens são aceitas nos PRs que alimentam a épica.
+
+### Eventos, labels e reexecução
+
+O `pr.yml` escuta só `opened`, `synchronize`, `reopened` e `ready_for_review`: abrir um PR com labels
+dispara **uma** execução, não uma por label. O que um label ou a edição do PR muda é lido na hora, no
+job que depende dele:
+
+| Mudança | Quem lê | Como reavaliar |
+|---|---|---|
+| Título editado | `Verify`, passo `PR title` | O `recheck` reexecuta o `Verify` quando o veredito muda. **Reexecutar o `Verify` reexecuta os jobs depois dele** (`Tests`, `Snapshot`, `Evidence`, `Result`) |
+| Descrição editada, EVD aprovada no Notion | `Evidence` | O `recheck` e o `evidence-sweep` reexecutam só o `Evidence` e o `Result` |
+| Label `no-evidence` | `Evidence` | Não dispara nada: reexecute o job `Evidence` (*Re-run job*) ou edite a descrição |
+| Label `snapshots:accept` ou `snapshots:all` | O `ui-snapshot-accept` | É o aceite; não precisa reexecutar nada |
+| Saída de rascunho | `Evidence` | `ready_for_review` roda o pipeline de novo |
+
+### Inputs
+
+| Input | Padrão | O que faz |
+|---|---|---|
+| `pr-title` | `false` | `true` exige o tipo de release no título. O `check_pr.py` lê essa linha no `pr.yml` do consumidor |
+| `dev-dependency-check` | `true` | Falha o PR para `main` ou `release/*` se o `pyproject.toml` fixa pré-release |
+| `extra-patterns` | vazio | Regexes extras de pré-release, uma por linha |
+| `ruff-version` | `0.17.7` | Versão do ruff do `Verify` |
+| `qt` | `false` | `true` para testes Qt: bibliotecas do Qt no Linux e plataforma offscreen |
+| `install` | `.[test]` | Alvo do `pip install` do `Tests` e do `Snapshot` (vazio = não instala) |
+| `tests-dir` | `tests` | Pasta dos testes |
+| `artifacts` | vazio | Glob de arquivos enviados quando os testes falham (diffs de imagem) |
+| `python-versions`, `os` | `["3.13"]`, `["ubuntu-latest"]` | Matriz do `Tests`, listas JSON |
+| `snapshot-runs-on` | `windows-2025` | Runner do snapshot, fixado: os baselines dependem do sistema e das fontes |
+| `snapshot-fonts-command` | `python -m tests.support.snapshot --fonts` | Confere as fontes antes dos testes (vazio = pula) |
+| `snapshot-tests` | `tests/snapshots/test_snapshots.py` | Arquivos de teste de snapshot; se algum não existe, o `Snapshot` é pulado |
+| `snapshot-marker` | `snapshot` | Marker do pytest |
+| `snapshot-baselines` | `tests/snapshots` | Única pasta que vira commit |
+| `snapshot-report` | `snapshot-report.json` | Relatório JSON dos testes de snapshot |
+
+Secrets: `notion-token` (obrigatório, leitura), `notion-sync-token` (opcional; sem ele o PR não é
+preenchido na evidência) e `actions-bot-private-key` (sem ela o commit dos baselines não dispara o
+pipeline de novo; ver [Snapshot](#snapshot-o-que-mudou-de-lugar-e-o-que-não-mudou)).
+
+### Exemplo: MC-DesignSystem
+
+O job `pipeline` precisa da união das permissões dos jobs de dentro: `contents: write`,
+`pull-requests: write` e `issues: write` são do `Snapshot` (commit e comentário), `actions: write` é do `Evidence`.
+Cada job de dentro recebe só a sua.
+
+```yaml
+# MC-DesignSystem/.github/workflows/pr.yml
+name: pr
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  pipeline:
+    permissions:
+      actions: write
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/module-pipeline.yml@v2
+    with:
+      pr-title: true
+      qt: true
+      # install: '.[test]'
+      # tests-dir: tests
+      # artifacts: tests/**/diff_*.png   # enviado só se os testes falharem
+      # python-versions: '["3.13"]'
+      # os: '["ubuntu-latest", "macos-latest"]'
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+      notion-sync-token: ${{ secrets.NOTION_EVIDENCE_SYNC_TOKEN }}
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+```
+
+```yaml
+# MC-DesignSystem/.github/workflows/pre-merge.yml
+# O nome do arquivo fica: é ele que o webhook dispara.
+name: pre-merge
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  evidence:
+    permissions:
+      actions: write
+      pull-requests: read
+      contents: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/evidence-sweep.yml@v2
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+      notion-sync-token: ${{ secrets.NOTION_EVIDENCE_SYNC_TOKEN }}
+```
+
+```yaml
+# MC-DesignSystem/.github/workflows/recheck.yml
+name: recheck
+
+on:
+  pull_request:
+    types: [edited]
+
+permissions: {}
+
+jobs:
+  recheck:
+    permissions:
+      actions: write
+      pull-requests: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/recheck.yml@v2
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+```
+
+O `ui-snapshot-accept.yml`, o `release.yml`, o `dev-release.yml`, o `wiki-sync.yml`, o `code-standardize.yml` e o `zizmor.yml` ficam como estão.
+
+### O que o consumidor apaga
+
+| Arquivo | Por quê |
+|---|---|
+| `.github/workflows/ci.yml` | O `Tests` e o ruff estão no pipeline. O gatilho de `push` na `main` também sai: o `release.yml` já roda o mesmo CI no merge, e os dois juntos rodavam os testes duas vezes |
+| `.github/workflows/ui-snapshot.yml` | É o job `Snapshot` |
+| `.github/workflows/workflow-audit.yml` | É um passo do `Verify` |
+| `.github/workflows/pre-merge.yml` | Troca de conteúdo: deixa de ser o check de PR e vira só o sweep da evidência |
+
+Fora dos workflows, o ruleset `required-checks` troca os quatro checks de hoje (`ci / module-ci / ...`,
+`pre-merge / evidence / evidence`, `pre-merge / pr-title / pr-title`, `workflow-audit / audit / audit`)
+por `pipeline / Result`, e a tabela de checks do `CONTRIBUTING.md` acompanha. O `ui-snapshot` não era
+check obrigatório e passa a valer, porque o `Result` o inclui.
+
+### Limites
+
+- O módulo só migra depois que a major `v2` deste repo se move para a versão que traz o `module-pipeline`
+- O `required-checks` do `MC-DesignSystem` vale também para `epic/**`: uma épica que ainda tem o layout antigo não
+  produz `pipeline / Result`. Enquanto isso, o ruleset precisa de um conjunto de checks para a `main` e outro para
+  as épicas antigas, ou a épica recebe a `main` antes
+- O `Snapshot` roda no Windows em todo evento do PR, rascunho inclusive, como o `ui-snapshot` já fazia
+- Um módulo sem `tests/snapshots/test_snapshots.py` passa pelo `Snapshot` sem rodar nada
+- O aceite por label (`snapshots:accept`, `snapshots:all`) escuta `pull_request: labeled` no `ui-snapshot-accept.yml`:
+  cada label adicionado vira uma execução pulada desse workflow (o filtro está no `if` do job, e o GitHub não filtra label no gatilho)
+
 ## Wiki publicada no merge
 
 Mudança de wiki entra junto com o PR: ela é preparada na branch `pr-<número>` da wiki do repo
@@ -790,6 +1018,8 @@ onde estão o contrato do relatório e os detalhes do fluxo.
 |---|---|
 | [`ui-snapshot`](.github/workflows/ui-snapshot.yml) | Roda os testes no PR. Imagens novas viram baseline sozinhas (provadas por uma segunda execução, commit do bot, label `new-components`); imagens alteradas falham o job e vão para um comentário fixo com antes, depois, diff e um checkbox de aceite |
 | [`ui-snapshot-accept`](.github/workflows/ui-snapshot-accept.yml) | Aceita as alterações: regenera os baselines, prova com uma segunda execução e commita como o bot. Só roda para quem tem permissão de escrita, em branch do próprio repo que não seja `main`, `develop` ou `epic/**` |
+
+No módulo que migrou para o [pipeline de PR de módulo](#pipeline-de-pr-módulo-python), o `ui-snapshot` é o job `Snapshot` (o consumidor não tem mais o `ui-snapshot.yml`); o `ui-snapshot-accept.yml` continua um arquivo do consumidor.
 
 O aceite acontece de duas formas: marcando o checkbox do comentário, ou adicionando um label ao PR.
 
@@ -1079,6 +1309,10 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   <tr>
     <td><a href=".github/workflows/assets-pipeline.yml">assets-pipeline</a></td>
     <td>Pipeline de PR de módulo de assets num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria), <code>Assets</code>, <code>Python</code> e <code>Evidence</code> em paralelo e <code>Result</code>. Ver <a href="#pipeline-de-pr-docs-e-assets">Pipeline de PR</a>.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/module-pipeline.yml">module-pipeline</a></td>
+    <td>Pipeline de PR de módulo Python com testes de UI num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, ruff), <code>Tests</code>, <code>Snapshot</code> e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-módulo-python">Pipeline de PR de módulo</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/recheck.yml">recheck</a></td>

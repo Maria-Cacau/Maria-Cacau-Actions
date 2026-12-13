@@ -1,0 +1,17 @@
+name: title-recheck
+
+# Roda de novo o check do título do pr.yml quando a edição do título muda o veredito. Nunca é check obrigatório.
+on:
+  pull_request:
+    types: [edited]
+
+permissions: {}
+
+jobs:
+  recheck:
+    uses: Kings-Platform/KingsActions/.github/workflows/pr-title-recheck.yml@v2
+    permissions:
+      actions: write
+      pull-requests: read
+    with:
+      workflow: pr.yml

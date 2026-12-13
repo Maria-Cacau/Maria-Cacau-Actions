@@ -1,0 +1,194 @@
+name: assets-pipeline
+
+# One graph for an assets module: Verify (PR title, dev dependency check, workflow audit) -> Assets,
+# Python and Evidence in parallel -> Result. Assets and Python are the two jobs of assets-ci, side
+# by side; assets-ci itself is not called because its own concurrency group would cancel a run on
+# any event of the PR, not only on a new commit. Result is the one job to require.
+
+on:
+  workflow_call:
+    inputs:
+      pr-title:
+        description: "'true' também exige o tipo de release no título do PR (ex.: [KTK-1][MINOR] Título)"
+        required: false
+        type: boolean
+        default: false
+      dev-dependency-check:
+        description: "'true' também falha o PR para main ou release/* se o pyproject.toml fixa dependência de pré-release (-dev, .devN)"
+        required: false
+        type: boolean
+        default: true
+      extra-patterns:
+        description: "Regexes extras (uma por linha) somadas aos padrões de pré-release, ex.: \\.charlie"
+        required: false
+        type: string
+        default: ''
+      resources:
+        description: Pasta dos assets no repo do módulo
+        required: false
+        type: string
+        default: resources
+      python-version:
+        description: Versão do Python
+        required: false
+        type: string
+        default: '3.13'
+      install:
+        description: "Alvo do pip install do projeto (vazio = não instala)"
+        required: false
+        type: string
+        default: '.[test]'
+      tests-dir:
+        description: Pasta dos testes
+        required: false
+        type: string
+        default: tests
+      qt:
+        description: "'true' para testes Qt: bibliotecas do Qt no Linux e plataforma offscreen"
+        required: false
+        type: boolean
+        default: false
+      requirements:
+        description: Pacotes que o gerador (scripts/generate.py) precisa, um por linha; vazio usa o padrão do assets-generate
+        required: false
+        type: string
+        default: ''
+    secrets:
+      notion-token:
+        description: Token da integração do Notion, somente leitura
+        required: true
+      notion-sync-token:
+        description: Token da integração do Notion com escrita na base de evidências; sem ele o PR não é preenchido na evidência
+        required: false
+
+# Events fired together (opened, ready for review) wait in line; only a new commit replaces the run
+# still going, and never on a push (the group is the run itself, and the flag is off).
+concurrency:
+  group: assets-pipeline-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    # Every step runs once the checkout worked, so one run lists every problem; any failure fails the job.
+    steps:
+      - id: checkout
+        name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The step name is read by the pr-title-recheck action to tell a title failure from the others.
+      - name: PR title
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' && inputs.pr-title }}
+        uses: Kings-Platform/KingsActions/actions/pr-title-check@v2
+        with:
+          title: ${{ github.event.pull_request.title }}
+          live-title: 'true'
+          pr-number: ${{ github.event.pull_request.number }}
+
+      - name: Setup Python
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' && inputs.dev-dependency-check }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      # The action itself skips a PR whose base is not main or release/*.
+      - name: Dev dependency check
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' && inputs.dev-dependency-check }}
+        uses: Kings-Platform/KingsActions/actions/dev-dependency-check@v2
+        with:
+          extra-patterns: ${{ inputs.extra-patterns }}
+          base-ref: ${{ github.base_ref }}
+
+      - name: Workflow audit
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: Kings-Platform/KingsActions/actions/zizmor@v2
+        with:
+          min-severity: high
+
+  assets:
+    name: Assets
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: Kings-Platform/KingsActions/actions/assets-check@v2
+        with:
+          root: ${{ inputs.resources }}
+
+  python:
+    name: Python
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # Full history: the package version comes from git tags (hatch-vcs).
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: assets-generate
+        uses: Maria-Cacau/Maria-Cacau-Actions/actions/assets-generate@v2
+        with:
+          language: python
+          python-version: ${{ inputs.python-version }}
+          requirements: ${{ inputs.requirements }}
+
+      - name: python-unit-test
+        uses: Kings-Platform/KingsActions/actions/python-unit-test@v2
+        with:
+          python-version: ${{ inputs.python-version }}
+          install: ${{ inputs.install }}
+          tests-dir: ${{ inputs.tests-dir }}
+          qt: ${{ inputs.qt }}
+
+      # The generated module is git-ignored: only a build after the generation proves it ships.
+      - name: python-package-build
+        uses: Kings-Platform/KingsActions/actions/python-package-build@v2
+        with:
+          python-version: ${{ inputs.python-version }}
+          artifact-name: ''
+
+  # The job name `Evidence` is what the sweep and the recheck look for. A push has no description to read.
+  evidence:
+    name: Evidence
+    needs: verify
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      actions: write
+      pull-requests: read
+      contents: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/evidence.yml@v2
+    secrets:
+      notion-token: ${{ secrets.notion-token }}
+      notion-sync-token: ${{ secrets.notion-sync-token }}
+
+  result:
+    name: Result
+    needs: [verify, assets, python, evidence]
+    # always(): a failed or skipped job upstream must still produce this check, and it must be red.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      # Evidence is skipped only by its own `if` (a push) or because Verify failed, and then Verify
+      # itself is red; a cancelled job is not "skipped".
+      - name: Check the jobs
+        uses: Kings-Platform/KingsActions/actions/jobs-result@v2
+        with:
+          needs: ${{ toJSON(needs) }}
+          allow-skipped: evidence

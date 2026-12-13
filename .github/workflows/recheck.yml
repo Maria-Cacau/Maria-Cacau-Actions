@@ -1,0 +1,43 @@
+name: recheck
+
+# Re-runs the pipeline's `Verify` when a title edit changes its verdict and its `Evidence` job when
+# a description edit changes the evidence verdict; the checks are not repeated. Never a required
+# check. The evidence values are the ones of evidence.yml and must match it.
+
+on:
+  workflow_call:
+    inputs:
+      workflow:
+        description: "Arquivo do workflow do PR que chama o pipeline (ex.: pr.yml)"
+        required: false
+        type: string
+        default: pr.yml
+      rerun-workflow:
+        description: "Arquivo(s) do workflow do PR cujo job de evidência é reexecutado, separados por vírgula, enquanto há branches no layout antigo"
+        required: false
+        type: string
+        default: pr.yml, pre-merge.yml
+    secrets:
+      notion-token:
+        description: Token da integração do Notion, somente leitura
+        required: true
+
+permissions: {}
+
+jobs:
+  recheck:
+    permissions:
+      actions: write
+      pull-requests: read
+    uses: Kings-Platform/KingsActions/.github/workflows/pr-title-recheck.yml@v2
+    with:
+      workflow: ${{ inputs.workflow }}
+      data-source-id: 4328775d-8565-8116-b46a-000bc84f5010
+      rerun-workflow: ${{ inputs.rerun-workflow }}
+      rerun-job: Evidence
+      section: Evidências
+      approved-status: Aprovada
+      skip-label: no-evidence
+      require-evidence: 'true'
+    secrets:
+      notion-token: ${{ secrets.notion-token }}

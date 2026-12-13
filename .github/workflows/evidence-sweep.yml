@@ -1,0 +1,32 @@
+name: evidence-sweep
+
+# Dispatched when an evidence changes in Notion: sweeps the open PRs and re-runs only the `Evidence`
+# job of each PR run (never the checks). The consumer keeps the file name `pre-merge.yml` for it,
+# because the webhook dispatches that name. The list has both PR workflows while an open branch
+# still carries the old layout, where the evidence ran from `pre-merge.yml`.
+
+on:
+  workflow_call:
+    secrets:
+      notion-token:
+        description: Token da integração do Notion, somente leitura
+        required: true
+      notion-sync-token:
+        description: Token da integração do Notion com escrita na base de evidências (o sweep não escreve; só repassa)
+        required: false
+
+permissions: {}
+
+jobs:
+  evidence:
+    permissions:
+      actions: write
+      pull-requests: read
+      contents: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/evidence.yml@v2
+    with:
+      rerun-workflow: pr.yml, pre-merge.yml
+      rerun-job: Evidence
+    secrets:
+      notion-token: ${{ secrets.notion-token }}
+      notion-sync-token: ${{ secrets.notion-sync-token }}

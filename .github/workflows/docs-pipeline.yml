@@ -1,0 +1,174 @@
+name: docs-pipeline
+
+# One graph for a docs repository: Verify (PR title, workflow audit) -> Eval and Evidence in
+# parallel -> Result. Docs (links and markdownlint) runs beside Verify: KingsActions has no action
+# for those two checks, only the docs-ci reusable workflow, so it stays a job instead of copying it.
+# Result is the one job to require: it is green only when every job before it succeeded.
+
+on:
+  workflow_call:
+    inputs:
+      pr-title:
+        description: "'true' também exige o tipo de release no título do PR (ex.: [KTK-1][MINOR] Título)"
+        required: false
+        type: boolean
+        default: false
+      links:
+        description: "'true' confere offline os links relativos e as âncoras de título (lychee, sem rede)"
+        required: false
+        type: boolean
+        default: true
+      lint:
+        description: "'true' roda o markdownlint; a config do próprio repo vale no lugar da padrão"
+        required: false
+        type: boolean
+        default: true
+      paths:
+        description: "Globs dos Markdown a conferir, um por linha"
+        required: false
+        type: string
+        default: '**/*.md'
+      exclude:
+        description: "Globs a pular, um por linha"
+        required: false
+        type: string
+        default: ''
+      model:
+        description: "Modelo que responde o eval: 'haiku' (padrão) ou 'sonnet' (mais forte e mais caro)"
+        required: false
+        type: string
+        default: haiku
+      runs:
+        description: Execuções por caso
+        required: false
+        type: string
+        default: '3'
+      min-pass:
+        description: Execuções que precisam passar para o caso passar
+        required: false
+        type: string
+        default: '2'
+      changed-only:
+        description: "'true' roda no PR só os casos cujas fontes ou arquivo de caso mudaram"
+        required: false
+        type: boolean
+        default: true
+      max-cost-usd:
+        description: Teto de custo do eval em USD
+        required: false
+        type: string
+        default: '2'
+      fail-on-error:
+        description: "'true' reprova o Eval quando um caso falha; senão só reporta"
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      notion-token:
+        description: Token da integração do Notion, somente leitura
+        required: true
+      notion-sync-token:
+        description: Token da integração do Notion com escrita na base de evidências; sem ele o PR não é preenchido na evidência
+        required: false
+      claude-code-oauth-token:
+        description: Token OAuth do Claude Code (secret CLAUDE_CODE_OAUTH_TOKEN da org)
+        required: true
+
+# Events fired together (opened, ready for review) wait in line; only a new commit replaces the run
+# still going, and never on a push (the group is the run itself, and the flag is off).
+concurrency:
+  group: docs-pipeline-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    # Every step runs once the checkout worked, so one run lists every problem; any failure fails the job.
+    steps:
+      - id: checkout
+        name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The step name is read by the pr-title-recheck action to tell a title failure from the others.
+      - name: PR title
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' && inputs.pr-title }}
+        uses: Kings-Platform/KingsActions/actions/pr-title-check@v2
+        with:
+          title: ${{ github.event.pull_request.title }}
+          live-title: 'true'
+          pr-number: ${{ github.event.pull_request.number }}
+
+      - name: Workflow audit
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: Kings-Platform/KingsActions/actions/zizmor@v2
+        with:
+          min-severity: high
+
+  docs:
+    name: Docs
+    permissions:
+      contents: read
+    uses: Kings-Platform/KingsActions/.github/workflows/docs-ci.yml@v2
+    with:
+      links: ${{ inputs.links }}
+      lint: ${{ inputs.lint }}
+      paths: ${{ inputs.paths }}
+      exclude: ${{ inputs.exclude }}
+
+  # Spends Claude quota: only after a green Verify, never for a draft or a fork (no secrets), and
+  # not on a push, which has no base commit to diff.
+  eval:
+    name: Eval
+    needs: verify
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    permissions:
+      contents: read
+    uses: Kings-Platform/KingsActions/.github/workflows/docs-eval.yml@v2
+    with:
+      model: ${{ inputs.model }}
+      runs: ${{ inputs.runs }}
+      min-pass: ${{ inputs.min-pass }}
+      changed-only: ${{ inputs.changed-only }}
+      max-cost-usd: ${{ inputs.max-cost-usd }}
+      fail-on-error: ${{ inputs.fail-on-error }}
+    secrets:
+      claude-code-oauth-token: ${{ secrets.claude-code-oauth-token }}
+
+  # The job name `Evidence` is what the sweep and the recheck look for. A push has no description to read.
+  evidence:
+    name: Evidence
+    needs: verify
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      actions: write
+      pull-requests: read
+      contents: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/evidence.yml@v2
+    secrets:
+      notion-token: ${{ secrets.notion-token }}
+      notion-sync-token: ${{ secrets.notion-sync-token }}
+
+  result:
+    name: Result
+    needs: [verify, docs, eval, evidence]
+    # always(): a failed or skipped job upstream must still produce this check, and it must be red.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      # Eval and Evidence are skipped only by their own `if` (draft, fork, push) or because Verify
+      # failed, and then Verify itself is red; a cancelled job is not "skipped". Docs is skipped
+      # only when both of its inputs are off.
+      - name: Check the jobs
+        uses: Kings-Platform/KingsActions/actions/jobs-result@v2
+        with:
+          needs: ${{ toJSON(needs) }}
+          allow-skipped: docs, eval, evidence

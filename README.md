@@ -15,6 +15,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 - [Módulos Python](#módulos-python)
 - [Módulo de assets](#módulo-de-assets)
 - [Repositório de docs](#repositório-de-docs)
+- [Pipeline de PR: docs e assets](#pipeline-de-pr-docs-e-assets)
 - [Wiki publicada no merge](#wiki-publicada-no-merge)
 - [Testes de UI (snapshots)](#testes-de-ui-snapshots)
 - [Instalador do app](#instalador-do-app)
@@ -56,7 +57,7 @@ jobs:
 
 ### Pre-merge
 
-O `pre-merge` reúne as verificações de PR num só workflow: a evidência do Notion e, opcionalmente,
+O `pre-merge` reúne as verificações de PR num só workflow (repos de docs e de assets migram para os [pipelines de PR](#pipeline-de-pr-docs-e-assets)): a evidência do Notion e, opcionalmente,
 o tipo de release no título. O job de evidência exige ao menos uma evidência `Aprovada` na seção
 `Evidências` (a label `no-evidence` dispensa) e, a cada execução, preenche na evidência o link do PR
 (propriedade `PR`) e a relação `GitHub` com a linha do PR na tabela sincronizada. Esse preenchimento
@@ -566,6 +567,188 @@ jobs:
     uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/workflow-audit.yml@v2
 ```
 
+## Pipeline de PR: docs e assets
+
+Um PR dispara **um** workflow, o `pr.yml` do consumidor, que chama o pipeline do tipo do repositório.
+Substitui, nos repos de docs e de assets, os arquivos `docs-ci`, `docs-eval`, `assets-ci`, `workflow-audit` e
+`pre-merge` de PR (o padrão está no
+[README dos fluxos do KingsActions](https://github.com/Kings-Platform/KingsActions/blob/main/.github/workflows/README.md)).
+O `pre-merge` e o `assets-ci` continuam como estão, para os repos que ainda não migraram.
+
+```mermaid
+flowchart LR
+  V[Verify] --> E[Eval] --> R[Result]
+  V --> EV[Evidence] --> R
+  D[Docs] --> R
+```
+
+```mermaid
+flowchart LR
+  V[Verify] --> A[Assets] --> R[Result]
+  V --> P[Python] --> R
+  V --> EV[Evidence] --> R
+```
+
+| Workflow | Para quê |
+|---|---|
+| [`docs-pipeline`](.github/workflows/docs-pipeline.yml) | Repo de docs: `Verify`, `Docs`, `Eval`, `Evidence` e `Result` |
+| [`assets-pipeline`](.github/workflows/assets-pipeline.yml) | Módulo de assets: `Verify`, `Assets`, `Python`, `Evidence` e `Result` |
+| [`recheck`](.github/workflows/recheck.yml) | Em `pull_request: edited`, reexecuta só o `Verify` (título) ou só o `Evidence` (descrição) quando a edição muda o veredito. Nunca é check obrigatório |
+| [`evidence-sweep`](.github/workflows/evidence-sweep.yml) | Só `workflow_dispatch`: quando uma evidência muda no Notion, reexecuta o job `Evidence` dos PRs abertos, sem repetir o resto |
+| [`evidence`](.github/workflows/evidence.yml) | Interno: único lugar dos valores de evidência (base, seção, status, label, sync). Quem chama é o pipeline e o sweep |
+
+Os valores de evidência também estão no `recheck.yml`, porque o helper que ele embrulha os recebe como
+inputs próprios: ao mudar um, mude os dois.
+
+### O que cada job faz
+
+| Job | Faz | Roda |
+|---|---|---|
+| `Verify` | Título do PR (só com `pr-title: true`), auditoria dos workflows (zizmor, falha em `high`) e, no assets, a checagem de dependência de pré-release. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título e dependência só em PR |
+| `Docs` | Links relativos e âncoras (lychee, offline) e markdownlint, o `docs-ci` do KingsActions | Sempre, ao lado do `Verify` |
+| `Eval` | O `docs-eval`, informativo por padrão (`fail-on-error: false`) | PR que não é rascunho nem fork, depois de um `Verify` verde |
+| `Assets` | `assets-check` na pasta `resources` | Depois do `Verify` |
+| `Python` | Gera o código (`scripts/generate.py`), testa e builda o pacote sem publicar | Depois do `Verify` |
+| `Evidence` | Rascunho passa; label `no-evidence` passa; senão exige EVD `Aprovada` na seção `Evidências`, e preenche o PR na evidência | PR, depois do `Verify` |
+| `Result` | Só verde se todos os anteriores passaram. Pulado só conta como verde quando é pulado de verdade (`Eval` e `Evidence` num push, rascunho ou fork); um `Verify` vermelho mantém o `Result` vermelho | Sempre |
+
+O `Docs` é um job ao lado do `Verify`, e não um passo dele, porque o KingsActions só tem o `docs-ci` como
+workflow (a action `docs-ci-config` só monta a configuração): copiar o lychee e o markdownlint para
+passos duplicaria as versões fixadas. Pelo mesmo motivo o `Assets` e o `Python` são os dois jobs do
+`assets-ci` lado a lado, e não uma chamada ao `assets-ci`: o grupo de `concurrency` dele cancelaria a
+execução a cada evento do PR.
+
+**Concorrência.** Eventos disparados juntos (abrir, sair de rascunho) esperam na fila; só um commit novo
+(`synchronize`) cancela a execução do mesmo PR que ainda roda. Na `main` o grupo é a própria execução e
+nada é cancelado.
+
+**Permissões.** O job que chama o pipeline precisa da união do que os jobs pedem
+(`actions: write`, `contents: read`, `pull-requests: read`); cada job de dentro recebe só o seu.
+
+**Nomes dos checks.** Com o job do consumidor chamado `pipeline`: `pipeline / Verify`, `pipeline / Docs / links`,
+`pipeline / Docs / markdownlint`, `pipeline / Eval / eval`, `pipeline / Assets`, `pipeline / Python`,
+`pipeline / Evidence / evidence / evidence` e `pipeline / Result`. **O único a exigir é `pipeline / Result`.**
+
+### Inputs
+
+| Input | Pipeline | Padrão | O que faz |
+|---|---|---|---|
+| `pr-title` | ambos | `false` | `true` exige o tipo de release no título. O `check_pr.py` lê essa linha no `pr.yml` do consumidor |
+| `links`, `lint` | docs | `true` | Liga o `links` e o `markdownlint` |
+| `paths`, `exclude` | docs | `**/*.md`, vazio | Globs dos Markdown a conferir e a pular, um por linha |
+| `model` | docs | `haiku` | Modelo do eval; `sonnet` é mais forte e mais caro |
+| `runs`, `min-pass` | docs | `3`, `2` | Execuções por caso e quantas precisam passar |
+| `changed-only` | docs | `true` | No PR, só os casos cujas fontes ou arquivo de caso mudaram |
+| `max-cost-usd` | docs | `2` | Teto de custo do eval |
+| `fail-on-error` | docs | `false` | `true` reprova o `Eval` quando um caso falha |
+| `dev-dependency-check` | assets | `true` | Falha o PR para `main` ou `release/*` se o `pyproject.toml` fixa pré-release |
+| `extra-patterns` | assets | vazio | Regexes extras de pré-release, uma por linha |
+| `resources`, `python-version`, `install`, `tests-dir`, `qt`, `requirements` | assets | como no [`assets-ci`](#módulo-de-assets) | Idem |
+
+Secrets: `notion-token` (obrigatório, leitura), `notion-sync-token` (opcional; sem ele o PR não é
+preenchido na evidência) e, no docs, `claude-code-oauth-token` (obrigatório).
+
+### Exemplo: repo de docs
+
+```yaml
+# Maria-Cacau-Docs/.github/workflows/pr.yml
+name: pr
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+
+permissions: {}
+
+jobs:
+  pipeline:
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/docs-pipeline.yml@v2
+    with:
+      pr-title: true
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+      claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+```
+
+```yaml
+# Maria-Cacau-Docs/.github/workflows/pre-merge.yml
+# O nome do arquivo fica: é ele que o webhook dispara.
+name: pre-merge
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  evidence:
+    permissions:
+      actions: write
+      pull-requests: read
+      contents: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/evidence-sweep.yml@v2
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+```
+
+```yaml
+# Maria-Cacau-Docs/.github/workflows/recheck.yml
+name: recheck
+
+on:
+  pull_request:
+    types: [edited]
+
+permissions: {}
+
+jobs:
+  recheck:
+    permissions:
+      actions: write
+      pull-requests: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/recheck.yml@v2
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+```
+
+### Exemplo: módulo de assets
+
+O `pre-merge.yml` e o `recheck.yml` são iguais aos do docs. O `release.yml` não muda.
+
+```yaml
+# MC-Assets/.github/workflows/pr.yml
+name: pr
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+
+permissions: {}
+
+jobs:
+  pipeline:
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/assets-pipeline.yml@v2
+    with:
+      pr-title: true
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+      notion-sync-token: ${{ secrets.NOTION_EVIDENCE_SYNC_TOKEN }}
+```
+
+### Limites
+
+- Mudar a label `no-evidence` não dispara nada: reexecute o job `Evidence` ou edite a descrição (o `recheck` reavalia)
+- Enquanto uma branch aberta ainda tem o `pre-merge.yml` antigo rodando em `pull_request`, o sweep e o `recheck` listam `pr.yml, pre-merge.yml`
+- Os pipelines chamam `evidence.yml@v2` deste repo: só funcionam depois que a major `v2` se move para a versão que os traz
+
 ## Wiki publicada no merge
 
 Mudança de wiki entra junto com o PR: ela é preparada na branch `pr-<número>` da wiki do repo
@@ -888,6 +1071,26 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   <tr>
     <td><a href=".github/workflows/evidence-check.yml">evidence-check</a></td>
     <td>Substituído pelo <code>pre-merge</code>. Check de PR que só fica verde quando toda evidência do Notion linkada na seção <code>Evidências</code> da descrição está <code>Aprovada</code>. Label <code>no-evidence</code> dispensa o check; <code>base</code> (opcional) restringe a varredura agendada.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/docs-pipeline.yml">docs-pipeline</a></td>
+    <td>Pipeline de PR de repositório de docs num workflow só: <code>Verify</code> (título, auditoria), <code>Docs</code> (links e markdownlint), <code>Eval</code> e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-docs-e-assets">Pipeline de PR</a>.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/assets-pipeline.yml">assets-pipeline</a></td>
+    <td>Pipeline de PR de módulo de assets num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria), <code>Assets</code>, <code>Python</code> e <code>Evidence</code> em paralelo e <code>Result</code>. Ver <a href="#pipeline-de-pr-docs-e-assets">Pipeline de PR</a>.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/recheck.yml">recheck</a></td>
+    <td>Ao editar o PR, reexecuta só o <code>Verify</code> (título) ou só o <code>Evidence</code> (descrição) quando o veredito muda, com os valores de evidência da Maria Cacau.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/evidence-sweep.yml">evidence-sweep</a></td>
+    <td>Disparado por <code>workflow_dispatch</code> quando uma evidência muda no Notion: reexecuta o job <code>Evidence</code> dos PRs abertos, sem repetir o resto. O consumidor guarda o nome <code>pre-merge.yml</code> para ele.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/evidence.yml">evidence</a></td>
+    <td>Interno: o job de evidência com os valores da Maria Cacau, chamado pelos pipelines e pelo sweep.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/ui-snapshot.yml">ui-snapshot</a></td>

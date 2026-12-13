@@ -114,6 +114,7 @@ jobs:
 
   docs:
     name: Docs
+    needs: verify
     permissions:
       contents: read
     uses: Kings-Platform/KingsActions/.github/workflows/docs-ci.yml@v2

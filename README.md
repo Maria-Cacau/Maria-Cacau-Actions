@@ -578,8 +578,8 @@ O `pre-merge` e o `assets-ci` continuam como estão, para os repos que ainda nã
 ```mermaid
 flowchart LR
   V[Verify] --> E[Eval] --> R[Result]
+  V --> D[Docs] --> R
   V --> EV[Evidence] --> R
-  D[Docs] --> R
 ```
 
 ```mermaid
@@ -605,14 +605,14 @@ inputs próprios: ao mudar um, mude os dois.
 | Job | Faz | Roda |
 |---|---|---|
 | `Verify` | Título do PR (só com `pr-title: true`), auditoria dos workflows (zizmor, falha em `high`) e, no assets, a checagem de dependência de pré-release. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título e dependência só em PR |
-| `Docs` | Links relativos e âncoras (lychee, offline) e markdownlint, o `docs-ci` do KingsActions | Sempre, ao lado do `Verify` |
+| `Docs` | Links relativos e âncoras (lychee, offline) e markdownlint, o `docs-ci` do KingsActions | Depois do `Verify` |
 | `Eval` | O `docs-eval`, informativo por padrão (`fail-on-error: false`) | PR que não é rascunho nem fork, depois de um `Verify` verde |
 | `Assets` | `assets-check` na pasta `resources` | Depois do `Verify` |
 | `Python` | Gera o código (`scripts/generate.py`), testa e builda o pacote sem publicar | Depois do `Verify` |
 | `Evidence` | Rascunho passa; label `no-evidence` passa; senão exige EVD `Aprovada` na seção `Evidências`, e preenche o PR na evidência | PR, depois do `Verify` |
 | `Result` | Só verde se todos os anteriores passaram. Pulado só conta como verde quando é pulado de verdade (`Eval` e `Evidence` num push, rascunho ou fork); um `Verify` vermelho mantém o `Result` vermelho | Sempre |
 
-O `Docs` é um job ao lado do `Verify`, e não um passo dele, porque o KingsActions só tem o `docs-ci` como
+O `Docs` é um job, e não um passo do `Verify`, porque o KingsActions só tem o `docs-ci` como
 workflow (a action `docs-ci-config` só monta a configuração): copiar o lychee e o markdownlint para
 passos duplicaria as versões fixadas. Pelo mesmo motivo o `Assets` e o `Python` são os dois jobs do
 `assets-ci` lado a lado, e não uma chamada ao `assets-ci`: o grupo de `concurrency` dele cancelaria a
@@ -656,7 +656,7 @@ name: pr
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions: {}
 
@@ -725,7 +725,7 @@ name: pr
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions: {}
 

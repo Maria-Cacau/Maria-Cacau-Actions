@@ -32,6 +32,11 @@ on:
         description: "ci: lista JSON de runners"
         type: string
         default: '["ubuntu-latest"]'
+      skip-ci:
+        description: "Pula o CI e faz o pre-release mesmo assim, para um build que precisa chegar ao QA antes dos testes ficarem prontos. As notas da release começam com um aviso de que o CI foi pulado e por quem"
+        required: false
+        type: boolean
+        default: false
     secrets:
       actions-bot-private-key:
         description: Chave privada do GitHub App Kings Actions Bot; sem ela as escritas (push, tag, release, PR) usam o token padrão e esbarram nos rulesets
@@ -63,5 +68,6 @@ jobs:
       artifacts: ${{ inputs.artifacts }}
       python-versions: ${{ inputs.python-versions }}
       os: ${{ inputs.os }}
+      skip-ci: ${{ inputs.skip-ci }}
     secrets:
       actions-bot-private-key: ${{ secrets.actions-bot-private-key }}

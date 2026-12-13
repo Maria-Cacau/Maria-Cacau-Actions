@@ -17,6 +17,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 - [Repositório de docs](#repositório-de-docs)
 - [Pipeline de PR: docs e assets](#pipeline-de-pr-docs-e-assets)
 - [Pipeline de PR: módulo Python](#pipeline-de-pr-módulo-python)
+- [Pipeline de PR: app](#pipeline-de-pr-app)
 - [Wiki publicada no merge](#wiki-publicada-no-merge)
 - [Testes de UI (snapshots)](#testes-de-ui-snapshots)
 - [Instalador do app](#instalador-do-app)
@@ -97,6 +98,10 @@ jobs:
 > substituído pelo `pre-merge`. Ele agora exige `actions: write` em vez de `checks: write`.
 
 ## CI do app
+
+> [!NOTE]
+> O PR do app migra para o [`app-pipeline`](#pipeline-de-pr-app), que traz o `Tests` desta seção. O `app-ci`
+> continua para as branches que ainda não migraram.
 
 O `app-ci` é a checagem rápida de PR do app PyQt (`Maria-Cacau-App`), no `windows-2025` (onde o Qt tem a
 plataforma real). Para no primeiro passo que falha, do mais barato ao mais caro: instalação, compilação
@@ -264,6 +269,10 @@ então a versão tem que vir da tag (hatch-vcs, setuptools-scm).
 O input `bump` (`patch`, `minor` ou `major`; padrão `patch`) define como a próxima versão sai da última
 release: `1.2.3` vira `1.2.4`, `1.3.0` ou `2.0.0`. Dev release de uma branch que vai virar major (uma
 épica) usa `bump: major` → `2.0.0-dev.N`. O `app-dev-release` (e o apelido `app-snapshot`) aceita o mesmo input.
+
+A opção `skip-ci` (padrão `false`) pula o CI e faz o pre-release mesmo assim, para um build que precisa chegar ao QA
+antes dos testes ficarem prontos; as notas da release abrem com um aviso de que o CI foi pulado e por quem. O
+consumidor a expõe no `workflow_dispatch` ([exemplo](#dev-release-de-módulo-sem-ci)).
 
 Módulo versionado pelo hatch-vcs precisa **ignorar as tags de pre-release**; senão, depois do primeiro
 dev release, todo build seguinte falha com `choosing custom numbers for the .devX distance is not supported`
@@ -977,6 +986,318 @@ check obrigatório e passa a valer, porque o `Result` o inclui.
 - O aceite por label (`snapshots:accept`, `snapshots:all`) escuta `pull_request: labeled` no `ui-snapshot-accept.yml`:
   cada label adicionado vira uma execução pulada desse workflow (o filtro está no `if` do job, e o GitHub não filtra label no gatilho)
 
+## Pipeline de PR: app
+
+O app PyQt (`Maria-Cacau-App`) tem **um** workflow por PR, o `pr.yml` do consumidor, que chama o
+`app-pipeline`. Ele reúne o `app-ci` e o PR de `pre-merge` (evidência) e acrescenta a auditoria dos
+workflows e a checagem de dependência de pré-release. O `recheck` e o `evidence-sweep` são os mesmos do
+[pipeline de docs e assets](#pipeline-de-pr-docs-e-assets). O padrão está no
+[README dos fluxos do KingsActions](https://github.com/Kings-Platform/KingsActions/blob/main/.github/workflows/README.md).
+
+```mermaid
+flowchart LR
+  V[Verify] --> T[Tests] --> R[Result]
+  V --> E[Evidence] --> R
+```
+
+| Workflow | Para quê |
+|---|---|
+| [`app-pipeline`](.github/workflows/app-pipeline.yml) | App PyQt: `Verify`, `Tests`, `Evidence` e `Result` |
+
+### O que cada job faz
+
+| Job | Faz | Roda |
+|---|---|---|
+| `Verify` | Título do PR (só com `pr-title: true`), dependência de pré-release no `pyproject.toml` (PR para `main` ou `release/*`), auditoria dos workflows (zizmor, falha em `high`) e `ruff check` no pacote (com `ruff: true`). O ruff só lê o código e o `pyproject.toml`: instala a ferramenta, não o projeto. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título e dependência só em PR |
+| `Tests` | No `windows-2025`, do mais barato ao mais caro, parando no primeiro que falha: instala o projeto, compila o pacote, importa todos os módulos, smoke tests e testes unitários. É o `pyqt-app-ci` sem o ruff; smoke e testes são pulados, com aviso, enquanto a pasta não existe | Depois do `Verify`; roda também em rascunho |
+| `Evidence` | Rascunho passa; label `no-evidence` passa; senão exige EVD `Aprovada` na seção `Evidências`, e preenche o PR na evidência | PR, depois do `Verify` |
+| `Result` | Só verde se todos os anteriores passaram. Pulado só conta como verde para `Evidence`, e só quando é pulado de verdade (push); um `Verify` vermelho mantém o `Result` vermelho | Sempre |
+
+O `Tests` é um job, e não uma chamada ao `pyqt-app-ci`, por dois motivos: o grupo de `concurrency` dele
+cancelaria a execução a cada evento do PR (e não só a cada commit novo), e o ruff dele rodaria uma segunda
+vez, já que o `Verify` o roda. O `ruff check` é só no pacote, como o `app-ci`: não há `ruff format --check`.
+
+**Nomes dos checks.** Com o job do consumidor chamado `pipeline`: `pipeline / Verify`, `pipeline / Tests`,
+`pipeline / Evidence / evidence / evidence` e `pipeline / Result`. **O único a exigir é `pipeline / Result`.**
+
+### PRs de release e de sync
+
+| PR | `Verify` | `Tests` | `Evidence` |
+|---|---|---|---|
+| `release/X.Y.Z` → `main` (aberto pelo `pr-release`, título `Release X.Y.Z`, sem label) | A dependência de pré-release é checada (a base é `main`): o `pyproject.toml` da release não pode fixar `-dev` nem `.devN`. O título não é checado (`pr-title: false`) | Roda | Igual ao `pre-merge` de hoje: sem a label `no-evidence` e sem EVD na descrição, falha. O PR de release precisa de uma das duas |
+| Sync (`gitflow-sync`, com `no-evidence`) → `develop` ou `epic/**` | A base não é guardada: a checagem de dependência é pulada pela própria action | Roda | A label `no-evidence` passa |
+
+### Eventos e reexecução
+
+O `pr.yml` escuta só `opened`, `synchronize`, `reopened` e `ready_for_review`: abrir um PR com labels
+dispara **uma** execução, não uma por label (o `pre-merge` de hoje também escuta `labeled`, `unlabeled`,
+`edited` e `converted_to_draft`). Concorrência, permissões e reexecução são as do
+[pipeline de módulo](#eventos-labels-e-reexecução): o `recheck` reexecuta o `Verify` (título) ou só o
+`Evidence` (descrição) quando a edição muda o veredito, e uma label `no-evidence` posta depois pede
+*Re-run job* no `Evidence`.
+
+### Inputs
+
+| Input | Padrão | O que faz |
+|---|---|---|
+| `pr-title` | `false` | `true` exige o tipo de release no título. O app deixa desligado: os títulos dele não têm tipo |
+| `dev-dependency-check` | `true` | Falha o PR para `main` ou `release/*` se o `pyproject.toml` fixa pré-release |
+| `extra-patterns` | vazio | Regexes extras de pré-release, uma por linha |
+| `ruff` | `true` | Roda o `ruff check` no pacote, no `Verify` |
+| `ruff-version` | `0.17.7` | Versão do ruff |
+| `runs-on` | `windows-2025` | Runner do `Tests`, fixado porque o Qt tem a plataforma real no Windows |
+| `timeout` | `15` | Timeout do `Tests`, em minutos |
+| `package` | `maria_cacau` | Pacote do app: compilado, importado e lintado |
+| `python-version` | vazio | Vazio = o do `.python-version`, senão 3.13 |
+| `install` | `.[test]` | Alvo do `pip install`. Um extra que o projeto não declara só gera um aviso do pip |
+| `import-exclude` | vazio | Globs de módulos que a checagem de import ignora, um por linha |
+| `smoke-tests`, `smoke-timeout` | `tests/smoke`, `300` | Pasta dos smoke tests (pulada se não existir) e segundos até serem mortos |
+| `tests` | `tests` | Pasta dos testes unitários, sem o smoke (pulada se não existir) |
+
+Secrets: `notion-token` (obrigatório, leitura) e `notion-sync-token` (opcional; sem ele o PR não é
+preenchido na evidência).
+
+### Exemplo: Maria-Cacau-App
+
+O job `pipeline` precisa da união das permissões dos jobs de dentro: `actions: write` é do `Evidence`,
+`contents: read` e `pull-requests: read` são do `Verify`.
+
+```yaml
+# Maria-Cacau-App/.github/workflows/pr.yml
+name: pr
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  pipeline:
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-pipeline.yml@v2
+    with:
+      pr-title: false
+      ruff: false   # só na main, que ainda tem achados do ruff; develop e épicas deixam o padrão
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+      notion-sync-token: ${{ secrets.NOTION_EVIDENCE_SYNC_TOKEN }}
+```
+
+```yaml
+# Maria-Cacau-App/.github/workflows/pre-merge.yml
+# O nome do arquivo fica: é ele que o webhook dispara.
+name: pre-merge
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  evidence:
+    permissions:
+      actions: write
+      pull-requests: read
+      contents: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/evidence-sweep.yml@v2
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+      notion-sync-token: ${{ secrets.NOTION_EVIDENCE_SYNC_TOKEN }}
+```
+
+```yaml
+# Maria-Cacau-App/.github/workflows/recheck.yml
+name: recheck
+
+on:
+  pull_request:
+    types: [edited]
+
+permissions: {}
+
+jobs:
+  recheck:
+    permissions:
+      actions: write
+      pull-requests: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/recheck.yml@v2
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+```
+
+O `Verify` audita os workflows do app, que hoje não têm auditoria. A política padrão do zizmor só aceita tag
+móvel (`@v2`) para `actions/*` e `Kings-Platform/*`; sem o arquivo abaixo na raiz, as chamadas a
+`Maria-Cacau/*` do app viram 6 achados `high` e o `Verify` fica vermelho:
+
+```yaml
+# Maria-Cacau-App/zizmor.yml
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        actions/*: ref-pin
+        Kings-Platform/*: ref-pin
+        Maria-Cacau/*: ref-pin
+        "*": hash-pin
+  # actionlint rejeita a sintaxe `$/`, então workflows do próprio repo mantêm o `./`.
+  self-repository:
+    disable: true
+```
+
+### CI no dev release e na distribuição
+
+Os wrappers `app-dev-release`, `app-snapshot` (o apelido) e `app-distribution` rodam o CI do app antes do
+build, com os valores do app (`windows-2025`, pacote `maria_cacau`). Um CI vermelho nunca builda. O CI é o
+`pyqt-app-ci` do KingsActions: tem o próprio `ruff check`, porque aqui não há `Verify`.
+
+| Input | Padrão | Wrapper | O que faz |
+|---|---|---|---|
+| `ci` | `false` | Os três | `true` liga o CI. No `app-distribution` só roda quando a versão mudou, e não há como pular |
+| `skip-ci` | `false` | `app-dev-release` e `app-snapshot` | Com `ci`: pula o CI e builda o pre-release mesmo assim, para um build que precisa chegar ao QA antes dos testes ficarem prontos. As notas da release abrem com um aviso de que o CI foi pulado e por quem |
+| `install` | `.[test]` | Os três | Alvo do `pip install` do CI |
+| `ruff` | `true` | Os três | Roda o `ruff check` no pacote |
+| `import-exclude` | vazio | Os três | Globs de módulos que a checagem de import ignora |
+
+O `ci` começa **desligado** porque nem toda branch do app passa com os padrões: a `main` tem achados do ruff
+(sem configuração de ruff no `pyproject.toml`) e precisa de `ruff: false`; `develop` e épicas passam com os
+padrões. Quem liga escolhe, por branch:
+
+| Branch | `ci` | `ruff` | `install` |
+|---|---|---|---|
+| `main` | `true` | `false` | padrão (`main` não declara o extra `test`: o pip só avisa) |
+| `develop`, `epic/**` | `true` | padrão | padrão |
+
+```yaml
+# Maria-Cacau-App/.github/workflows/app-dev-release.yml
+name: app-dev-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Próxima versão a partir da última release (major para dev release de épica)"
+        required: false
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      clear-cache:
+        description: "Limpar o cache do Nuitka antes de rodar (rebuild limpo)"
+        required: false
+        type: boolean
+        default: false
+      skip-ci:
+        description: "Pular o CI e gerar o pre-release mesmo assim (as notas da release avisam)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  app-dev-release:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-dev-release.yml@v2
+    with:
+      bump: ${{ inputs.bump }}
+      clear-cache: ${{ inputs.clear-cache }}
+      ci: true
+      skip-ci: ${{ inputs.skip-ci }}
+      # ruff: false   # só na main
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+```
+
+```yaml
+# Maria-Cacau-App/.github/workflows/app-distribution.yml
+name: app-distribution
+
+on:
+  push:
+    branches: [main]
+    paths: ['pyproject.toml']
+  workflow_dispatch:
+    inputs:
+      clear-cache:
+        description: "Limpar o cache do Nuitka antes de rodar (rebuild limpo)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: read
+  actions: write
+
+jobs:
+  app-distribution:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-distribution.yml@v2
+    with:
+      clear-cache: ${{ inputs.clear-cache || false }}
+      ci: true
+      ruff: false   # a main ainda tem achados do ruff
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+```
+
+### Dev release de módulo sem CI
+
+O `module-dev-release` também aceita `skip-ci` (padrão `false`): o pre-release sai mesmo com o CI
+vermelho ou por fazer, e as notas abrem com o aviso. O consumidor expõe a opção no `workflow_dispatch`:
+
+```yaml
+# MC-DesignSystem/.github/workflows/dev-release.yml
+name: dev-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip-ci:
+        description: "Pular o CI e gerar o pre-release mesmo assim (as notas da release avisam)"
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  dev-release:
+    permissions:
+      contents: write
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/module-dev-release.yml@v2
+    with:
+      qt: true
+      skip-ci: ${{ inputs.skip-ci }}
+```
+
+### O que o consumidor apaga
+
+| Arquivo | Por quê |
+|---|---|
+| `.github/workflows/app-ci.yml` | O `Tests` e o ruff estão no pipeline |
+| `.github/workflows/pre-merge.yml` | Troca de conteúdo: deixa de ser o check de PR e vira só o sweep da evidência |
+
+Ficam como estão: `code-standardize.yml` e `pr-release.yml`. O `app-dev-release.yml` e o `app-distribution.yml`
+ganham `ci` (e `skip-ci`, no primeiro). Nascem `pr.yml`, `recheck.yml` e `zizmor.yml`.
+
+Fora dos workflows, o ruleset `required-checks` (`main`, `develop` e `epic/**`) troca os checks de hoje
+(`pre-merge / evidence / evidence` e `app-ci / app-ci / pyqt-app-ci`) por `pipeline / Result`.
+
+### Limites
+
+- O app só migra depois que a major `v2` deste repo se move para a versão que traz o `app-pipeline`
+- O `required-checks` vale para a `main`, `develop` e `epic/**`: uma branch que ainda tem o layout antigo não
+  produz `pipeline / Result`. Migre `main`, `develop` e as épicas (nessa ordem, pelas sync) antes de trocar o
+  ruleset, ou o PR da branch antiga espera um check que não chega
+- O `workflow_dispatch` do sweep roda o `pre-merge.yml` da branch padrão; ele reexecuta o `Evidence` tanto do
+  `pr.yml` quanto de um `pre-merge.yml` antigo, enquanto houver branch no layout antigo
+- O `recheck` roda o arquivo da branch do PR: uma branch sem o `recheck.yml` não reavalia edições
+- A auditoria de workflows é nova no app: ele só passa com o `zizmor.yml` acima
+
 ## Wiki publicada no merge
 
 Mudança de wiki entra junto com o PR: ela é preparada na branch `pr-<número>` da wiki do repo
@@ -1236,7 +1557,7 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/app-distribution.yml">app-distribution</a></td>
-    <td>Valida versão/branch, gera o <code>.exe</code> via Nuitka e publica a release com o asset. Com <code>installer: true</code> (e <code>app-id</code> + secret <code>release-signing-key</code>) gera um instalador Windows por usuário e publica o zip com um <code>latest.json</code> assinado. Ver <a href="#instalador-do-app">Instalador do app</a>.</td>
+    <td>Valida versão/branch, gera o <code>.exe</code> via Nuitka e publica a release com o asset. Com <code>installer: true</code> (e <code>app-id</code> + secret <code>release-signing-key</code>) gera um instalador Windows por usuário e publica o zip com um <code>latest.json</code> assinado. Ver <a href="#instalador-do-app">Instalador do app</a>. Com <code>ci: true</code> roda o CI do app antes do build, só quando a versão mudou, sem como pular. Ver <a href="#ci-no-dev-release-e-na-distribuição">CI no dev release e na distribuição</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/app-ci.yml">app-ci</a></td>
@@ -1244,7 +1565,7 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/app-dev-release.yml">app-dev-release</a></td>
-    <td>Gera o <code>.exe</code> de qualquer branch e publica como pre-release <code>X.Y.Z-dev.&lt;run&gt;</code> (X.Y.Z = a próxima versão), para validação antes da release. Aceita os mesmos inputs de instalador do <code>app-distribution</code>.</td>
+    <td>Gera o <code>.exe</code> de qualquer branch e publica como pre-release <code>X.Y.Z-dev.&lt;run&gt;</code> (X.Y.Z = a próxima versão), para validação antes da release. Aceita os mesmos inputs de instalador do <code>app-distribution</code>. Com <code>ci: true</code> roda o CI do app antes do build; <code>skip-ci</code> pula o CI e avisa nas notas. Ver <a href="#ci-no-dev-release-e-na-distribuição">CI no dev release e na distribuição</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/app-snapshot.yml">app-snapshot</a></td>
@@ -1264,7 +1585,7 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/module-dev-release.yml">module-dev-release</a></td>
-    <td>Pre-release de módulo Python, numa execução manual em qualquer branch: roda o <code>ci</code>, cria a tag e a GitHub pre-release <code>X.Y.Z-dev.&lt;run&gt;</code> e gera o pacote da tag (artefato <code>python-dist</code>). Não publica no PyPI; expõe <code>version</code> e <code>tag</code>. Ver <a href="#dev-release-de-módulo">Dev release de módulo</a>.</td>
+    <td>Pre-release de módulo Python, numa execução manual em qualquer branch: roda o <code>ci</code>, cria a tag e a GitHub pre-release <code>X.Y.Z-dev.&lt;run&gt;</code> e gera o pacote da tag (artefato <code>python-dist</code>). <code>skip-ci</code> pula o CI e avisa nas notas. Não publica no PyPI; expõe <code>version</code> e <code>tag</code>. Ver <a href="#dev-release-de-módulo">Dev release de módulo</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/docs-ci.yml">docs-ci</a></td>
@@ -1313,6 +1634,10 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   <tr>
     <td><a href=".github/workflows/module-pipeline.yml">module-pipeline</a></td>
     <td>Pipeline de PR de módulo Python com testes de UI num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, ruff), <code>Tests</code>, <code>Snapshot</code> e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-módulo-python">Pipeline de PR de módulo</a>.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/app-pipeline.yml">app-pipeline</a></td>
+    <td>Pipeline de PR do app PyQt num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, ruff), <code>Tests</code> (compila, importa, smoke e testes no Windows) e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-app">Pipeline de PR do app</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/recheck.yml">recheck</a></td>

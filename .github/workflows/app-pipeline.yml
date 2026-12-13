@@ -1,0 +1,244 @@
+name: app-pipeline
+
+# One graph for the PyQt app: Verify (PR title, dev dependency check, workflow audit, ruff) -> Tests
+# and Evidence in parallel -> Result. Tests is pyqt-app-ci written out as a job, minus the ruff:
+# calling pyqt-app-ci would add its own concurrency group, which cancels a run on any event of the PR,
+# not only on a new commit, and its ruff step would run a second time. Result is the one job to require.
+
+on:
+  workflow_call:
+    inputs:
+      pr-title:
+        description: "'true' também exige o tipo de release no título do PR (ex.: [KTK-1][MINOR] Título)"
+        required: false
+        type: boolean
+        default: false
+      dev-dependency-check:
+        description: "'true' também falha o PR para main ou release/* se o pyproject.toml fixa dependência de pré-release (-dev, .devN)"
+        required: false
+        type: boolean
+        default: true
+      extra-patterns:
+        description: "Regexes extras (uma por linha) somadas aos padrões de pré-release, ex.: \\.charlie"
+        required: false
+        type: string
+        default: ''
+      ruff:
+        description: "'true' roda o ruff no pacote, no Verify"
+        required: false
+        type: boolean
+        default: true
+      ruff-version:
+        description: Versão do ruff
+        required: false
+        type: string
+        default: '0.17.7'
+      runs-on:
+        description: Runner dos testes; fixado porque o Qt tem a plataforma real no Windows
+        required: false
+        type: string
+        default: windows-2025
+      timeout:
+        description: Timeout do job de testes, em minutos
+        required: false
+        type: number
+        default: 15
+      package:
+        description: Pacote do app
+        required: false
+        type: string
+        default: maria_cacau
+      python-version:
+        description: "Versão do Python. Vazio = a do .python-version, senão 3.13"
+        required: false
+        type: string
+        default: ''
+      install:
+        description: "Alvo do pip install. Um extra que o projeto não declara só gera um aviso do pip"
+        required: false
+        type: string
+        default: '.[test]'
+      import-exclude:
+        description: "Globs de módulos que a checagem de import ignora, um por linha"
+        required: false
+        type: string
+        default: ''
+      smoke-tests:
+        description: Pasta dos smoke tests (pulada se não existir)
+        required: false
+        type: string
+        default: tests/smoke
+      smoke-timeout:
+        description: Segundos até os smoke tests serem mortos e falharem
+        required: false
+        type: string
+        default: '300'
+      tests:
+        description: Pasta dos testes unitários, sem o smoke (pulada se não existir)
+        required: false
+        type: string
+        default: tests
+    secrets:
+      notion-token:
+        description: Token da integração do Notion, somente leitura
+        required: true
+      notion-sync-token:
+        description: Token da integração do Notion com escrita na base de evidências; sem ele o PR não é preenchido na evidência
+        required: false
+
+# Events fired together (opened, ready for review) wait in line; only a new commit replaces the run
+# still going, and never on a push (the group is the run itself, and the flag is off).
+concurrency:
+  group: app-pipeline-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    # Every step runs once the checkout worked, so one run lists every problem; any failure fails the job.
+    steps:
+      - id: checkout
+        name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The step name is read by the pr-title-recheck action to tell a title failure from the others.
+      - name: PR title
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' && inputs.pr-title }}
+        uses: Kings-Platform/KingsActions/actions/pr-title-check@v2
+        with:
+          title: ${{ github.event.pull_request.title }}
+          live-title: 'true'
+          pr-number: ${{ github.event.pull_request.number }}
+
+      - name: Workflow audit
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: Kings-Platform/KingsActions/actions/zizmor@v2
+        with:
+          min-severity: high
+
+      - id: python
+        name: Setup Python
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      # The action itself skips a PR whose base is not main or release/*.
+      - name: Dev dependency check
+        if: ${{ !cancelled() && steps.python.outcome == 'success' && github.event_name == 'pull_request' && inputs.dev-dependency-check }}
+        uses: Kings-Platform/KingsActions/actions/dev-dependency-check@v2
+        with:
+          extra-patterns: ${{ inputs.extra-patterns }}
+          base-ref: ${{ github.base_ref }}
+
+      # Ruff reads the source as text and the pyproject.toml settings: it needs the tool, not the project.
+      - id: ruff
+        name: Ruff install
+        if: ${{ !cancelled() && steps.python.outcome == 'success' && inputs.ruff }}
+        run: python -m pip install "ruff==$RUFF_VERSION"
+        shell: bash
+        env:
+          RUFF_VERSION: ${{ inputs.ruff-version }}
+
+      - name: Ruff lint
+        if: ${{ !cancelled() && steps.ruff.outcome == 'success' }}
+        run: ruff check "$PACKAGE"
+        shell: bash
+        env:
+          PACKAGE: ${{ inputs.package }}
+
+  # Cheapest first, stopping at the first failure: install, compile, import every module, smoke tests,
+  # unit tests. The smoke and unit steps skip with a notice while their folder does not exist. Runs on
+  # a draft too, as the standalone app-ci did.
+  tests:
+    name: Tests
+    needs: verify
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # a version read from git tags needs the history
+          persist-credentials: false
+
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ inputs.python-version || (hashFiles('.python-version') == '' && '3.13' || '') }}
+          python-version-file: ${{ hashFiles('.python-version') != '' && '.python-version' || '' }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install the project
+        run: python -m pip install -e "$INSTALL"
+        shell: bash
+        env:
+          INSTALL: ${{ inputs.install }}
+
+      - name: Compile the package (syntax errors)
+        uses: Kings-Platform/KingsActions/actions/python-check@v2
+        with:
+          paths: ${{ inputs.package }}
+          python-version: ${{ steps.python.outputs.python-version }}
+
+      - name: Import every module of the package
+        uses: Kings-Platform/KingsActions/actions/import-all@v2
+        with:
+          package: ${{ inputs.package }}
+          exclude: ${{ inputs.import-exclude }}
+
+      - name: Smoke tests (skipped while the folder does not exist)
+        uses: Kings-Platform/KingsActions/actions/optional-pytest@v2
+        env:
+          PYTHONFAULTHANDLER: '1'
+        with:
+          path: ${{ inputs.smoke-tests }}
+          timeout: ${{ inputs.smoke-timeout }}
+
+      - name: Unit tests (skipped while the folder does not exist)
+        uses: Kings-Platform/KingsActions/actions/optional-pytest@v2
+        with:
+          path: ${{ inputs.tests }}
+          ignore: ${{ inputs.smoke-tests }}
+
+  # The job name `Evidence` is what the sweep and the recheck look for. A push has no description to read.
+  evidence:
+    name: Evidence
+    needs: verify
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      actions: write
+      pull-requests: read
+      contents: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/evidence.yml@v2
+    secrets:
+      notion-token: ${{ secrets.notion-token }}
+      notion-sync-token: ${{ secrets.notion-sync-token }}
+
+  result:
+    name: Result
+    needs: [verify, tests, evidence]
+    # always(): a failed or skipped job upstream must still produce this check, and it must be red.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      # Evidence is skipped only by its own `if` (a push) or because Verify failed, and then Verify
+      # itself is red; a cancelled job is not "skipped".
+      - name: Check the jobs
+        uses: Kings-Platform/KingsActions/actions/jobs-result@v2
+        with:
+          needs: ${{ toJSON(needs) }}
+          allow-skipped: evidence

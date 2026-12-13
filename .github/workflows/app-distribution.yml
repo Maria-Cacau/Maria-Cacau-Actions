@@ -18,6 +18,26 @@ on:
         required: false
         type: string
         default: ''
+      ci:
+        description: "'true' roda o CI do app (compila, importa tudo, smoke e testes) no Windows antes do build, só quando a versão mudou; um CI vermelho nunca builda e não há como pular. Desligado por padrão: a main não passa com os padrões (o ruff acusa o pacote), então quem liga escolhe `ruff` e `install` da sua branch"
+        required: false
+        type: boolean
+        default: false
+      install:
+        description: "ci: alvo do pip install (um extra que o projeto não declara só gera um aviso do pip)"
+        required: false
+        type: string
+        default: '.[test]'
+      ruff:
+        description: "ci: roda o ruff no pacote"
+        required: false
+        type: boolean
+        default: true
+      import-exclude:
+        description: "ci: globs de módulos que a checagem de import ignora, um por linha"
+        required: false
+        type: string
+        default: ''
     secrets:
       actions-bot-private-key:
         description: Chave privada do GitHub App Kings Actions Bot; sem ela as escritas (push, tag, release, PR) usam o token padrão e esbarram nos rulesets
@@ -46,6 +66,12 @@ jobs:
       console-mode: disable
       include-data-dir: '{entry}/assets={entry}/assets'
       include-package-data: tzdata
+      ci: ${{ inputs.ci }}
+      runs-on: windows-2025
+      package: maria_cacau
+      install: ${{ inputs.install }}
+      import-exclude: ${{ inputs.import-exclude }}
+      ruff: ${{ inputs.ruff }}
     secrets:
       actions-bot-private-key: ${{ secrets.actions-bot-private-key }}
       release-signing-key: ${{ secrets.release-signing-key }}

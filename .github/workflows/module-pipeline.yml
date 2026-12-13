@@ -250,6 +250,8 @@ jobs:
       pull-requests: read
     uses: Kings-Platform/KingsActions/.github/workflows/site-build.yml@v2
     with:
+      # The snapshot runner: the images the site draws use the same fonts as the approved ones.
+      runs-on: ${{ inputs.snapshot-runs-on }}
       install: -e ".[docs]"
       command: python -m docs_site
       site-dir: build/docs-site/site

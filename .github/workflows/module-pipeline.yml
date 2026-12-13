@@ -1,7 +1,7 @@
 name: module-pipeline
 
 # One graph for a Python UI module: Verify (PR title, dev dependency check, workflow audit, ruff) ->
-# Tests, Snapshot and Evidence in parallel -> Result. Tests is the matrix of python-module-ci written
+# Tests, Snapshot, Site (opt-in) and Evidence in parallel -> Result. Tests is the matrix of python-module-ci written
 # out as a job: calling python-module-ci would add its own concurrency group, which cancels a run on
 # any event of the PR, not only on a new commit. Snapshot is the ui-snapshot wrapper, so a module
 # without snapshot tests skips it. Result is the one job to require.
@@ -89,6 +89,11 @@ on:
         required: false
         type: string
         default: snapshot-report.json
+      site:
+        description: "'true' também monta o site de documentação, sem publicar (python -m docs_site, com os textos da wiki)"
+        required: false
+        type: boolean
+        default: false
     secrets:
       notion-token:
         description: Token da integração do Notion, somente leitura
@@ -234,6 +239,23 @@ jobs:
     secrets:
       actions-bot-private-key: ${{ secrets.actions-bot-private-key }}
 
+  # Builds the docs site and keeps it as an artifact for review; publishing is module-site-publish,
+  # after a release. The wiki texts come from the PR's own wiki branch when it has one.
+  site:
+    name: Site
+    needs: verify
+    if: ${{ inputs.site && github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: Kings-Platform/KingsActions/.github/workflows/site-build.yml@v2
+    with:
+      install: -e ".[docs]"
+      command: python -m docs_site
+      site-dir: build/docs-site/site
+      qt: true
+      wiki: true
+
   # The job name `Evidence` is what the sweep and the recheck look for. A push has no description to read.
   evidence:
     name: Evidence
@@ -250,17 +272,18 @@ jobs:
 
   result:
     name: Result
-    needs: [verify, tests, snapshot, evidence]
+    needs: [verify, tests, snapshot, site, evidence]
     # always(): a failed or skipped job upstream must still produce this check, and it must be red.
     if: ${{ always() }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
-      # Snapshot and Evidence are skipped only by their own `if` (a push) or because Verify failed,
+      # Snapshot, Site and Evidence are skipped only by their own `if` (a push, or a module that has
+      # no site) or because Verify failed,
       # and then Verify itself is red; a cancelled job is not "skipped". A failed snapshot, pending or
       # not, is a failure of the Snapshot job.
       - name: Check the jobs
         uses: Kings-Platform/KingsActions/actions/jobs-result@v2
         with:
           needs: ${{ toJSON(needs) }}
-          allow-skipped: snapshot, evidence
+          allow-skipped: snapshot, site, evidence

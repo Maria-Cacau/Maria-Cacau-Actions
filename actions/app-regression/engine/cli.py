@@ -6,7 +6,8 @@
   validate    Validate job, part 1: results.json, index.html and one page per scenario, SHA256SUMS, job summary
   verdict     Validate job, part 2: red when the evidence is not good
   result      Result job
-  accept      python cli.py accept <run dir> <references dir> [ids...]"""
+  accept      python cli.py accept <run dir> <references dir> [ids...]   (by hand)
+              python cli.py accept                                        (Accept references job: RUN_DIR, TESTS_DIR, IDS, HEAD_REF)"""
 
 import json
 import os
@@ -51,6 +52,21 @@ def result_job(env: dict) -> int:
     return 0 if ok else 1
 
 
+def accept_job(env: dict) -> int:
+    """Accept references job: only on a release branch, so a stray dispatch cannot rewrite the references of another branch."""
+    import accept
+    import scope
+
+    decision = scope.decide(env.get('HEAD_REF', ''), env.get('RELEASE_PREFIX', 'release/'))
+    if not decision['release']:
+        print(f'::error::{env.get("HEAD_REF", "")!r} is not a release branch: run this workflow on the release branch whose pull request is under review')
+        return 1
+    ids = env.get('IDS', '').replace(',', ' ').split()
+    done = accept.accept(pathlib.Path(env['RUN_DIR']), pathlib.Path(env['TESTS_DIR']) / 'references', ids)
+    print(f'accepted {len(done)} scenarios: {", ".join(done)}' if done else '::error::no scenario folder to accept in the run artifact')
+    return 0 if done else 1
+
+
 def main(argv: list[str], env: dict | None = None) -> int:
     env = dict(os.environ if env is None else env)
     if len(argv) < 2 or argv[1] not in COMMANDS:
@@ -72,6 +88,8 @@ def main(argv: list[str], env: dict | None = None) -> int:
         return verdict_job(env)
     if command == 'result':
         return result_job(env)
+    if len(argv) < 4:
+        return accept_job(env)
     import accept
     done = accept.accept(pathlib.Path(argv[2]), pathlib.Path(argv[3]), argv[4:])
     print(f'accepted {len(done)} scenarios: {", ".join(done)}' if done else 'nothing to accept')

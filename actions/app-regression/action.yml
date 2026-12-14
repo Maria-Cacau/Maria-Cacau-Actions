@@ -7,7 +7,7 @@ description: >
 
 inputs:
   command:
-    description: "scenarios | resolution | run | validate | verdict | result"
+    description: "scenarios | resolution | run | validate | verdict | result | accept"
     required: true
   tests-dir:
     description: Folder of the app-specific part in the caller's checkout
@@ -73,6 +73,14 @@ inputs:
     description: Name of the app, as the installer names its folder and executable
     required: false
     default: ''
+  run-dir:
+    description: Folder with the downloaded `regression` artifact of the run whose images are accepted (accept)
+    required: false
+    default: ''
+  ids:
+    description: Scenario ids to accept, separated by spaces or commas; empty = every scenario of the run (accept)
+    required: false
+    default: ''
   needs:
     description: "The `needs` context as JSON (result)"
     required: false
@@ -122,3 +130,5 @@ runs:
         INSTALLER_SHA256: ${{ inputs.installer-sha256 }}
         APP_NAME: ${{ inputs.app-name }}
         NEEDS: ${{ inputs.needs }}
+        RUN_DIR: ${{ inputs.run-dir }}
+        IDS: ${{ inputs.ids }}

@@ -1487,7 +1487,7 @@ Inputs: `app-id` (obrigatório), `include-package-data`, `app-name`, `tests-dir`
 | `registry.json` | `id` do cenário → `{test, hash}`; o hash é o do texto no Notion (o resumo do job `Scenarios` imprime a linha pronta de cada cenário sem teste) |
 | `vocabulary.json` | `counts` (substantivo → chave), `flags` (frase → chave) e `labels` (chave → nome na tela, ex.: `orders` → `Pedidos`) |
 | `states.py` | `STATES`: estados de início (além de `launch`) e a função que leva o app aberto até eles |
-| `references/<id>/NN.png` | Imagens aceitas; saem de uma execução do CI (`python actions/app-regression/engine/cli.py accept <pasta do artefato regression> tests/regression/references [ids]`) e são revisadas no PR |
+| `references/<id>/NN.png` | Imagens aceitas; saem de uma execução do CI pelo workflow `Accept references` (abaixo) e são revisadas no diff do PR |
 
 ```python
 # tests/regression/scenarios/mcbdd_2.py: um cenário = um arquivo + uma linha no registry.json
@@ -1505,6 +1505,32 @@ def test_query_by_click_updates_cards(ctx):
 
 Cada `ctx.step` devolve o que leu pela UI Automation, com a chave do valor esperado (`orders`, `product:Bombom`...). Um
 valor prometido que nenhum passo lê reprova. Os cliques usam `app.click(id)` (é o que desenha o anel no GIF).
+
+**Aceitar as referências:** o [`app-regression-accept`](.github/workflows/app-regression-accept.yml) copia as imagens do
+artefato `regression` de uma execução para `tests/regression/references` e commita no branch de release com o bot, para uma
+pessoa revisar o diff no PR. O repo do app o chama com um `workflow_dispatch` (rodado **no branch de release**: em outro
+branch o motor recusa) com o id da execução e, opcionalmente, os ids dos cenários. Ele não aprova nada: o `Approval` continua
+sendo de uma pessoa. O push do bot dispara o PR de novo (sem a chave do bot, o token padrão commita mas não dispara).
+
+```yaml
+# Maria-Cacau-App/.github/workflows/regression-accept.yml
+name: regression-accept
+on:
+  workflow_dispatch:
+    inputs:
+      run-id: {description: "Id da execução do Regression", required: true, type: string}
+      ids: {description: "Cenários (vazio = todos)", required: false, type: string, default: ''}
+permissions: {}
+jobs:
+  accept:
+    permissions: {actions: read, contents: write}
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-regression-accept.yml@v2
+    with:
+      run-id: ${{ inputs.run-id }}
+      ids: ${{ inputs.ids }}
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+```
 
 **Reaproveitar o app aberto:** cenários que começam do mesmo estado declarado (`start='products-empty'`) não reabrem o
 app: o motor chama a função de `STATES`. O app reabre quando o cenário pede `launch`, quando o anterior falhou ou

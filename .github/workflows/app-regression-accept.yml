@@ -1,0 +1,80 @@
+name: app-regression-accept
+
+# Copies the images of a regression run over the references of the app and commits them to the release branch,
+# so a person reviews them in the diff of the pull request. Run it by hand on the release branch (the caller is a
+# workflow_dispatch). It approves nothing: the Approval environment of the regression stays a person's.
+
+on:
+  workflow_call:
+    inputs:
+      run-id:
+        description: Id of the regression run whose `regression` artifact holds the images to accept
+        required: true
+        type: string
+      ids:
+        description: Scenario ids to accept, separated by spaces or commas. Empty = every scenario of the run
+        required: false
+        type: string
+        default: ''
+      tests-dir:
+        description: Folder of the app-specific part; the images go to its references folder
+        required: false
+        type: string
+        default: tests/regression
+      release-prefix:
+        description: Only a branch that starts with this prefix can be accepted into
+        required: false
+        type: string
+        default: release/
+    secrets:
+      actions-bot-private-key:
+        description: Private key of the Kings Actions Bot GitHub App; its push starts the pull request checks again. Empty = the default token (the push starts none)
+        required: false
+
+# Two accepts into one branch must not overlap.
+concurrency:
+  group: app-regression-accept-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  accept:
+    name: Accept references
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - id: bot
+        name: bot-token
+        uses: Kings-Platform/KingsActions/actions/git/bot-token@v2
+        with:
+          client-id: ${{ vars.KINGS_ACTIONS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.actions-bot-private-key }}
+
+      # Pushes later with the persisted checkout credentials: the snapshot-commit step.
+      - uses: actions/checkout@v7  # zizmor: ignore[artipacked]
+        with:
+          token: ${{ steps.bot.outputs.token }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: regression
+          path: regression-run
+          run-id: ${{ inputs.run-id }}
+          github-token: ${{ github.token }}
+
+      - uses: Maria-Cacau/Maria-Cacau-Actions/actions/app-regression@v2
+        with:
+          command: accept
+          tests-dir: ${{ inputs.tests-dir }}
+          head-ref: ${{ github.ref_name }}
+          release-prefix: ${{ inputs.release-prefix }}
+          run-dir: regression-run
+          ids: ${{ inputs.ids }}
+
+      - uses: Kings-Platform/KingsActions/actions/snapshot-commit@v2
+        with:
+          baselines: ${{ inputs.tests-dir }}/references
+          message: "chore: accept the regression references of run ${{ inputs.run-id }}"

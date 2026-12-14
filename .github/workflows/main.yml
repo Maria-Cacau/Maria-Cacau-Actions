@@ -2,7 +2,7 @@ name: main
 
 # Delivery graph: ci -> release -> deploy. The release type travels in the squash commit subject,
 # which is the PR title (`[KTK-1][MINOR] Tipo - Área: texto`), so there is no version file to bump.
-#   ci       pr.yml (Verify and Tests) on the pushed commit; a failing check never releases.
+#   ci       pipeline.yml (Verify and Tests) on the pushed commit; a failing check never releases.
 #   release  reads the type from the squash subject first and ends green with released=false when
 #            there is nothing to release; otherwise tags the commit and creates the GitHub Release.
 #   deploy   moves the major tag to the new release.
@@ -24,7 +24,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: ./.github/workflows/pr.yml
+    uses: ./.github/workflows/pipeline.yml
 
   release:
     needs: ci

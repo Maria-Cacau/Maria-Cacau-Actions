@@ -25,7 +25,10 @@ def result(needs: dict) -> tuple[bool, str]:
     Not a release pull request: green (the heavy jobs were skipped on purpose). Release: every job succeeded."""
     if needs['scenarios']['result'] != 'success':
         return False, f'Scenarios did not succeed ({needs["scenarios"]["result"]})'
-    if needs['scenarios'].get('outputs', {}).get('release') != 'true':
+    release = needs['scenarios'].get('outputs', {}).get('release')
+    if release not in ('true', 'false'):
+        return False, f'Scenarios did not say whether this is a release pull request (release={release!r})'
+    if release != 'true':
         broken = {name: job['result'] for name, job in needs.items() if job['result'] in ('failure', 'cancelled')}
         return (False, f'jobs broke on a non-release pull request: {broken}') if broken else (True, 'not a release pull request: nothing to regress')
     bad = {name: job['result'] for name, job in needs.items() if job['result'] != 'success'}

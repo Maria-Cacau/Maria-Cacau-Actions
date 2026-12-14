@@ -97,5 +97,15 @@ class NothingApprovesTests(unittest.TestCase):
                 self.assertIsNone(forbidden.search(line), f'{path.name}:{number} calls the approval API')
 
 
+class ActionOutputsTests(unittest.TestCase):
+    def test_the_composite_action_hands_the_scope_outputs_to_the_workflow(self):
+        # A composite action's step outputs are lost unless action.yml declares them (the heavy jobs would be skipped silently).
+        text = (support.ENGINE.parents[0] / 'action.yml').read_text(encoding='utf-8')
+        for name in ('release', 'version'):
+            self.assertIn(f'  {name}:\n    description:', text.split('runs:')[0])
+            self.assertIn(f'value: ${{{{ steps.command.outputs.{name} }}}}', text)
+        self.assertIn('- id: command', text)
+
+
 if __name__ == '__main__':
     unittest.main()

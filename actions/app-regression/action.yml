@@ -78,6 +78,14 @@ inputs:
     required: false
     default: ''
 
+outputs:
+  release:
+    description: "'true' when the head branch is a release branch (scenarios)"
+    value: ${{ steps.command.outputs.release }}
+  version:
+    description: Version taken from the release branch name (scenarios)
+    value: ${{ steps.command.outputs.version }}
+
 runs:
   using: composite
   steps:
@@ -92,7 +100,8 @@ runs:
       env:
         PLATFORM: ${{ inputs.requirements }}
 
-    - name: ${{ inputs.command }}
+    - id: command
+      name: ${{ inputs.command }}
       run: python "$GITHUB_ACTION_PATH/engine/cli.py" "$COMMAND"
       shell: bash
       env:

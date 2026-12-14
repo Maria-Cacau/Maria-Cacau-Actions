@@ -138,6 +138,9 @@ class ResultTests(unittest.TestCase):
         skipped = {name: {'result': 'skipped', 'outputs': {}} for name in ('build', 'regression', 'validate', 'approval')}
         self.assertTrue(verdict.result({'scenarios': {'result': 'success', 'outputs': {'release': 'false'}}, **skipped})[0])
 
+    def test_a_scenarios_job_that_does_not_say_release_or_not_is_red_never_a_silent_green(self):
+        self.assertFalse(verdict.result({**needs(), 'scenarios': {'result': 'success', 'outputs': {}}})[0])
+
     def test_scenarios_failing_is_always_red(self):
         self.assertFalse(verdict.result(needs(scenarios={'result': 'failure', 'outputs': {}}))[0])
 

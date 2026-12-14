@@ -33,7 +33,7 @@ class DecideTests(unittest.TestCase):
         self.assertEqual(runner.decide(True, False, 'products-empty')[0], 'launch')
 
     def test_same_state_after_a_clean_scenario_resets_instead_of_restarting(self):
-        self.assertEqual(runner.decide(True, True, 'products-empty'), ('reset', 'reset to products-empty'))
+        self.assertEqual(runner.decide(True, True, 'products-empty'), ('reset', 'aproveitou o app aberto, de volta a products-empty'))
 
 
 class InstallerRecordTests(unittest.TestCase):
@@ -95,7 +95,7 @@ class RunWithFakeAppTests(unittest.TestCase):
             self.assertEqual(status, 0)
             self.assertEqual(len(fake_app.LAUNCHES), 1)  # only MCBDD-1 needs a launch; the other two reset the open app
             sessions = [json.loads((out / i / 'scenario.json').read_text(encoding='utf-8'))['session'] for i in ('MCBDD-1', 'MCBDD-2', 'MCBDD-3')]
-            self.assertEqual([s.split(':')[0] for s in sessions], ['launched', 'reset to products-empty', 'reset to products-empty'])
+            self.assertEqual([s.split(':')[0] for s in sessions], ['app aberto', 'aproveitou o app aberto, de volta a products-empty', 'aproveitou o app aberto, de volta a products-empty'])
             refs = self.references(out, tmp)
             for scenario_id in ('MCBDD-1', 'MCBDD-2', 'MCBDD-3'):
                 entry = {'id': scenario_id, 'test': 't'}
@@ -116,10 +116,10 @@ class RunWithFakeAppTests(unittest.TestCase):
             functions, states = runner.load_tests(TESTS)
             states['products-empty'] = lambda app: 1 / 0
             session = runner.Session(FakeDriver, states)
-            self.assertTrue(session.prepare('launch').startswith('launched'))
+            self.assertTrue(session.prepare('launch').startswith('app aberto'))
             session.finish(True)
             how = session.prepare('products-empty')
-            self.assertIn('failed', how)
+            self.assertIn('não voltou', how)
             self.assertEqual(len(fake_app.LAUNCHES), 2)
 
     def test_a_scenario_that_changes_settings_is_followed_by_a_restart(self):

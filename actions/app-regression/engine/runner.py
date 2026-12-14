@@ -53,12 +53,12 @@ def installer_record(folder: pathlib.Path, expected_sha: str, env: dict) -> tupl
 def decide(open_app: bool, previous_clean: bool, start: str) -> tuple[str, str]:
     """('launch' | 'reset', why): restart the app only when the scenario cannot begin from the open one."""
     if not open_app:
-        return 'launch', 'first scenario'
+        return 'launch', 'primeiro cenário'
     if start == 'launch':
-        return 'launch', 'the scenario begins from a fresh launch'
+        return 'launch', 'o cenário começa com o app recém-aberto'
     if not previous_clean:
-        return 'launch', 'the previous scenario left the app in an unknown state'
-    return 'reset', f'reset to {start}'
+        return 'launch', 'o cenário anterior deixou o app em estado desconhecido'
+    return 'reset', f'aproveitou o app aberto, de volta a {start}'
 
 
 def load_tests(tests_dir: pathlib.Path) -> tuple[dict, dict]:
@@ -153,12 +153,12 @@ class Session:
                 self.states[start](self.app)
                 return why
             except Exception as exc:
-                action, why = 'launch', f'reset to {start} failed ({exc!r:.200}): restarted'
+                action, why = 'launch', f'não voltou a {start} ({exc!r:.200}): app reaberto'
         if self.app is not None:
             self.app.kill()
         self.app = self.driver.App()
         self.app.launch()
-        return f'launched: {why}'
+        return f'app aberto: {why}'
 
     def finish(self, clean: bool) -> None:
         self.previous_clean = clean

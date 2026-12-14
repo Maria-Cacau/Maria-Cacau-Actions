@@ -1428,11 +1428,11 @@ jobs:
 
 ## Regressão do app (release)
 
-O `app-regression` roda a regressão de um PR de release do app: dirige o app **instalado** pelos cenários
-essenciais do Notion, valida a evidência e pede a aprovação de uma pessoa. O motor (ler cenários, dirigir,
-evidência, comparar, relatório, veredito) fica em [`actions/app-regression/`](actions/app-regression/action.yml),
-com os testes em `tests/app-regression/`. O repo do app só traz o que é dele (cenários, registro, vocabulário,
-referências) em `tests/regression/`.
+O `app-regression` é o workflow que ordena a regressão de um PR de release do app: dirige o app **instalado** pelos cenários
+essenciais do Notion, valida a evidência e pede a aprovação de uma pessoa. Ele só ordena os jobs e guarda a aprovação. **O motor
+(ler cenários, dirigir, evidência, comparar, relatório, veredito), os cenários, os dados de teste e os testes do motor ficam no
+repo do app**, em `tests/regression/engine/`: cada passo roda o `cli.py` do checkout do repo chamador, então o PR que muda um
+cenário muda o motor e o teste junto, no mesmo lugar.
 
 ```
 Scenarios -> Build + Installer -> Regression -> Validate -> Approval -> Result
@@ -1440,14 +1440,18 @@ Scenarios -> Build + Installer -> Regression -> Validate -> Approval -> Result
 
 | Job | O que faz |
 |---|---|
-| `Scenarios` | Só a head `release/X.Y.Z` (ou `release/X.Y.Z-rótulo`) trabalha (as outras terminam com o `Result` verde de imediato). Espera o check `pipeline / Result` do SHA (limitado; falha dizendo o motivo), lê os cenários **ao vivo** do Notion (sem cópia: base não compartilhada com a integração falha com essa mensagem) e confere o registro |
+| `Scenarios` | Roda os testes do motor (`selftest`). Só a head `release/X.Y.Z` (ou `release/X.Y.Z-rótulo`) trabalha (as outras terminam com o `Result` verde de imediato). Espera o check `pipeline / Result` do SHA (limitado; falha dizendo o motivo), lê os cenários **ao vivo** do Notion (sem cópia: base não compartilhada com a integração falha com essa mensagem) e confere o registro |
 | `Build + Installer` | O [`installer-check`](https://github.com/Kings-Platform/KingsActions) do KingsActions: compila, empacota e testa o instalador real (cobre o que seria um job `Installer` separado) e entrega o `.exe` como artefato `installer` |
-| `Regression` | Windows: confere o sha256 do instalador, instala e dirige o app. Grava PNG por passo (sem marcas), um GIF por cenário (anel em cada clique por meio segundo e o passo atual numa barra abaixo) e `installer.json` |
-| `Validate` | Valores esperados × lidos, imagens × referências, diálogos inesperados; gera `results.json` (dados), o relatório (`index.html` com os totais e os cenários sem teste, mais um `<id>.html` autocontido por cenário, com GIF, Dado/Quando/Então, esperado × lido e passos; os modelos ficam em `engine/report-template/`, trocáveis sem mexer no motor) e `SHA256SUMS`; sobe `evidencias-<versão>` e dá o veredito |
+| `Regression` | Windows: confere o sha256 do instalador, instala e dirige o app. Grava PNG por passo (sem marcas), um GIF por cenário e o `installer.json` com o sha256, a versão, o SHA da head e a **tree** do que foi compilado |
+| `Validate` | Valores esperados × lidos, imagens × referências, diálogos inesperados; gera `results.json`, o relatório (`index.html` mais um `<id>.html` autocontido por cenário) e `SHA256SUMS`; sobe `evidencias-<versão>` e dá o veredito |
 | `Approval` | Environment `release-evidence` do repo chamador; só roda se o `Validate` passou. Nada no código aprova: quem aprova é uma pessoa do environment |
-| `Result` | O único check a exigir: verde se não é release ou se tudo passou |
+| `Result` | O único check a exigir: verde se não é release ou se tudo passou. Um job que falhou, foi cancelado ou pulado deixa o `Result` vermelho |
 
 Uma regressão por branch: um push novo cancela a anterior (inclusive uma esperando aprovação).
+
+**A tree do que foi compilado.** No evento `pull_request` o `actions/checkout` sem `ref` compila o *merge ref* (head mais base no
+instante da execução), não a head. O SHA da head, sozinho, não prova o que foi compilado; o `installer.json` guarda também
+`git rev-parse HEAD^{tree}` do checkout. Quem for publicar o instalador testado compara essa tree com a do commit da `main`.
 
 ### Como o repo do app chama
 
@@ -1475,82 +1479,24 @@ jobs:
       notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
 ```
 
-Inputs: `app-id` (obrigatório), `include-package-data`, `app-name`, `tests-dir` (`tests/regression`), `allowed-missing` (vazio),
-`release-prefix` (`release/`), `premerge-check` (`pipeline / Result`), `premerge-timeout-minutes` (45), `approval-environment`
+Inputs: `app-id` (obrigatório), `include-package-data`, `app-name`, `tests-dir` (`tests/regression`), `references-dir` (vazio =
+`<tests-dir>/references`; um só lugar para trocar onde ficam as imagens aceitas), `allowed-missing` (vazio), `release-prefix`
+(`release/`), `premerge-check` (`pipeline / Result`), `premerge-timeout-minutes` (45), `approval-environment`
 (`release-evidence`), `notion-data-source`. O repo chamador precisa do environment com os revisores.
 
-### O que o repo do app guarda em `tests/regression/`
+### O que o workflow espera do repo chamador
 
-| Arquivo | Para quê |
+| Em `<tests-dir>/engine/` | Para quê |
 |---|---|
-| `scenarios/*.py` | Um arquivo por cenário, com a função `test_*` |
-| `registry.json` | `id` do cenário → `{test, hash}`; o hash é o do texto no Notion (o resumo do job `Scenarios` imprime a linha pronta de cada cenário sem teste) |
-| `vocabulary.json` | `counts` (substantivo → chave), `flags` (frase → chave) e `labels` (chave → nome na tela, ex.: `orders` → `Pedidos`) |
-| `states.py` | `STATES`: estados de início (além de `launch`) e a função que leva o app aberto até eles |
-| `references/<id>/NN.png` | Imagens aceitas; saem de uma execução do CI pelo workflow `Accept references` (abaixo) e são revisadas no diff do PR |
+| `cli.py <comando>` | `selftest`, `scenarios`, `resolution`, `run`, `validate`, `verdict` e `result`; as entradas chegam por variáveis de ambiente (`TESTS_DIR`, `HEAD_SHA`, `VERSION`, `REFERENCES_DIR`...) |
+| `requirements-linux.txt`, `requirements-windows.txt` | Pacotes fixados dos jobs Linux e Windows |
 
-```python
-# tests/regression/scenarios/mcbdd_2.py: um cenário = um arquivo + uma linha no registry.json
-from regression_api import scenario
-from screens import cards, open_products, query, set_period
-
-
-@scenario(start='products-empty')   # 'launch' = app recém-aberto; changes_settings=True = reinicia o app depois
-def test_query_by_click_updates_cards(ctx):
-    start, end = ctx.value('date_start'), ctx.value('date_end')   # vêm do texto do cenário
-    ctx.step(lambda a: (open_products(a), set_period(a, start, end))[1])   # um ctx.step por linha Dado/Quando/Então
-    ctx.step(query)
-    ctx.step(cards)   # o que o passo devolve é comparado com o valor esperado do texto
-```
-
-Cada `ctx.step` devolve o que leu pela UI Automation, com a chave do valor esperado (`orders`, `product:Bombom`...). Um
-valor prometido que nenhum passo lê reprova. Os cliques usam `app.click(id)` (é o que desenha o anel no GIF).
-
-Três coisas além disso, só para quem precisa:
-
-- **Diálogo prometido:** `ctx.step(ação, dialog='Erro DS06')`. A linha promete um diálogo: ele precisa estar aberto na captura e é o
-  único permitido (qualquer outro, ou a falta dele, reprova). Os diálogos do app e os do Windows (abrir/salvar arquivo) são filhos da
-  janela principal na UI Automation; o motor os enxerga e os fecha ao fim do cenário.
-- **Máscara opcional:** `ctx.step(ação, mask_ids=('?meta.order',))`. Um id com `?` só é mascarado quando o controle está na tela (um resultado que
-  pode ou não estar aparecendo); sem o `?`, um controle ausente é erro do passo.
-- **Ambiente próprio:** `@scenario(start='launch', changes_settings=True, environment=função)`. A função roda logo antes de abrir o
-  app e devolve `(variáveis de ambiente do processo, texto da barra de status que indica app pronto)`. Serve para abrir o app sem
-  `MC_ENVIRONMENT=test`, com a pasta de dados semeada e os serviços externos simulados por um proxy local. O app sempre é aberto de novo.
-
-Para rodar só alguns cenários enquanto os testes são escritos, o comando `scenarios` da action aceita `only: 'MCBDD-4 MCBDD-5'` (vazio = todos os cobertos).
-
-**Aceitar as referências:** o [`app-regression-accept`](.github/workflows/app-regression-accept.yml) copia as imagens do
-artefato `regression` de uma execução para `tests/regression/references` e commita no branch de release com o bot, para uma
-pessoa revisar o diff no PR. O repo do app o chama com um `workflow_dispatch` (rodado **no branch de release**: em outro
-branch o motor recusa) com o id da execução e, opcionalmente, os ids dos cenários (o input `branch` do reusable é para quem dispara por outro evento e já sabe o branch de release). Ele não aprova nada: o `Approval` continua
-sendo de uma pessoa. O push do bot dispara o PR de novo (sem a chave do bot, o token padrão commita mas não dispara).
-
-```yaml
-# Maria-Cacau-App/.github/workflows/regression-accept.yml
-name: regression-accept
-on:
-  workflow_dispatch:
-    inputs:
-      run-id: {description: "Id da execução do Regression", required: true, type: string}
-      ids: {description: "Cenários (vazio = todos)", required: false, type: string, default: ''}
-permissions: {}
-jobs:
-  accept:
-    permissions: {actions: read, contents: write}
-    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-regression-accept.yml@v2
-    with:
-      run-id: ${{ inputs.run-id }}
-      ids: ${{ inputs.ids }}
-    secrets:
-      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
-```
-
-**Reaproveitar o app aberto:** cenários que começam do mesmo estado declarado (`start='products-empty'`) não reabrem o
-app: o motor chama a função de `STATES`. O app reabre quando o cenário pede `launch`, quando o anterior falhou ou
-declarou `changes_settings=True`, ou quando o reset falha.
+O resto (cenários, registro, vocabulário, referências, o relatório, aceitar as imagens novas) está descrito no `tests/regression/README.md`
+do [repo do app](https://github.com/Maria-Cacau/Maria-Cacau-App). O workflow que aceita as imagens de uma execução
+(`regression-accept`) também mora lá, porque escreve nesse repo e usa o mesmo motor.
 
 **Evidência:** o artefato `evidencias-<versão>` traz `index.html` e os `<id>.html` (abrem com duplo clique, imagens e GIF embutidos), `results.json`, os GIFs, as imagens, `installer.json`
-(arquivo, versão, sha256, artefato e run do instalador testado) e `SHA256SUMS`, para a `main` publicar exatamente aquele arquivo.
+(arquivo, versão, sha256, artefato, run, SHA da head e tree do instalador testado) e `SHA256SUMS`, para a `main` publicar exatamente aquele arquivo.
 
 ### Contrato que o `installer-check` precisa cumprir
 

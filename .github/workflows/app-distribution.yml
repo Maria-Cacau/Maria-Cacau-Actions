@@ -43,6 +43,13 @@ on:
         required: false
         type: string
         default: tzdata
+    outputs:
+      released:
+        description: "'true' só quando esta execução publicou a release; vazio se nada foi publicado, 'false' se a release já existia"
+        value: ${{ jobs.app-distribution.outputs.released }}
+      tag:
+        description: Tag que esta execução criou; vazia se nada foi publicado
+        value: ${{ jobs.app-distribution.outputs.tag }}
     secrets:
       actions-bot-private-key:
         description: Chave privada do GitHub App Kings Actions Bot; sem ela as escritas (push, tag, release, PR) usam o token padrão e esbarram nos rulesets

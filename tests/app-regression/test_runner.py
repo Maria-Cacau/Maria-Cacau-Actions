@@ -166,6 +166,13 @@ class RunWithFakeAppTests(unittest.TestCase):
             self.assertTrue(any('não estava aberto' in p for p in problems([], 'Erro DS06')))
             self.assertTrue(any('inesperado' in p for p in problems(['Erro DS06'], '')))
 
+    def test_an_optional_mask_is_applied_only_when_the_control_is_on_the_screen(self):
+        app = fake_app.App()
+        ctx = runner.Context(app, {'id': 'MCBDD-X'}, {'lines': [{'keyword': 'Dado', 'text': 't'}], 'expectations': []}, pathlib.Path(tempfile.mkdtemp()))
+        ctx.step(lambda a: None, ('?products.screen_marker', '?products.not_there', 'products.screen_marker'))
+        self.assertEqual(ctx.steps[0]['masks'], [[1, 2, 30, 20], [1, 2, 30, 20]])
+        self.assertTrue(ctx.steps[0]['ok'])
+
     def test_an_undeclared_start_state_fails_the_scenario_with_a_message(self):
         session = runner.Session(FakeDriver, {})
         with self.assertRaisesRegex(runner.RunError, 'declares no reset'):

@@ -91,7 +91,8 @@ class Context:
 
     def step(self, action, mask_ids: tuple[str, ...] = (), dialog: str = '') -> None:
         """Runs `action(app)` (returns the dict of values read through UI Automation), then captures the window.
-        `dialog` is the text of a dialog the line promises: it must be open at the capture, and is the only one allowed."""
+        `dialog` is the text of a dialog the line promises: it must be open at the capture, and is the only one allowed.
+        A mask id that starts with `?` is masked only when the control is on the screen (a result that may or may not be showing)."""
         index = len(self.steps)
         line = self.parsed['lines'][index]
         if self.app.recorder:
@@ -102,7 +103,8 @@ class Context:
         except Exception as exc:
             error = repr(exc)[:400]
         try:
-            masks = [self.app.rect_of(i) for i in mask_ids]
+            present = self.app.ids() if any(i.startswith('?') for i in mask_ids) else set()
+            masks = [self.app.rect_of(i.removeprefix('?')) for i in mask_ids if not i.startswith('?') or i[1:] in present]
         except Exception as exc:
             masks, error = [], error or f'mask: {exc!r}'[:400]
         name = f'{index + 1:02d}.png'

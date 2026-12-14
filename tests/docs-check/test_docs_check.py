@@ -316,7 +316,7 @@ class BuildTests(unittest.TestCase):
 
 
 class RecheckTests(unittest.TestCase):
-    CONFIG = {"repository": REPOSITORY, "workflow": "pr.yml", "wait_seconds": 30, "token": "", "server": "https://github.com"}
+    CONFIG = {"repository": REPOSITORY, "workflow": "pr.yml", "wait_seconds": 30, "server": "https://github.com"}
 
     def event(self, action="labeled", label="no-docs", head_repo=REPOSITORY):
         return {
@@ -441,6 +441,13 @@ class WorkflowWiringTests(unittest.TestCase):
         docs = recheck.split("  docs:")[1]
         for needle in ("'labeled'", "'unlabeled'", "'enhancement'", "'no-docs'", "part: recheck"):
             self.assertIn(needle, docs)
+
+
+class CallerPermissionsTests(unittest.TestCase):
+    def test_the_recheck_asks_for_nothing_the_existing_callers_do_not_grant(self):
+        # A called workflow that asks for more than its caller grants fails to start, for every caller.
+        text = (Path(__file__).resolve().parents[2] / ".github/workflows/recheck.yml").read_text(encoding="utf-8")
+        self.assertNotIn("contents:", text)
 
 
 if __name__ == "__main__":

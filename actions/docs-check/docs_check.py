@@ -282,7 +282,9 @@ def run_recheck(config: dict, event: dict, wiki=None, sleep=time.sleep) -> str:
 
     # Read after the wait: the labels can change again while the run is going.
     facts = load_facts(repository, str(pull["number"]))
-    wiki = wiki or Wiki(repository, config["token"], config["server"])
+    # Without the token: the recheck job has no `contents` permission, which its other callers don't grant,
+    # and a token without it is refused where an anonymous read of a public wiki is not.
+    wiki = wiki or Wiki(repository, "", config["server"])
     passes, _ = decide(facts, wiki, repository)
     if passes == (concluded == "success"):
         return f"nothing to do: the verdict is still {'pass' if passes else 'fail'} for run {run['id']}"
@@ -309,7 +311,6 @@ def main() -> None:
                 "repository": env["REPOSITORY"],
                 "workflow": workflow_file(env["WORKFLOW"]),
                 "wait_seconds": int(env.get("WAIT_SECONDS") or 0),
-                "token": env.get("GH_TOKEN", ""),
                 "server": env.get("GITHUB_SERVER_URL") or "https://github.com",
             }
             with open(env["GITHUB_EVENT_PATH"], encoding="utf-8") as handle:

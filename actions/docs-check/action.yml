@@ -1,0 +1,46 @@
+name: docs-check
+description: >
+  Help-docs check of an app pull request, in three parts. `rule`: a PR labelled `enhancement` needs a
+  help change (the branch `pr-<number>` in the wiki repository; an epic PR passes when the published
+  wiki holds the merge of a PR merged into the epic) unless it carries `no-docs`; labels are read live.
+  `build`: builds the help site from the wiki folder in DOCS_WIKI, skipped with a notice while the
+  checkout has no `tools/docs_site`; the last lines of a failure become the annotation. `recheck`:
+  re-runs the Docs job of the PR workflow when a label edit changes the verdict of `rule`, without a
+  new commit. Needs only `python3`. The token (`contents: read`, `pull-requests: read`, plus
+  `actions: write` for `recheck`) reaches `rule` and `recheck` only: `build` runs the PR's own code.
+
+inputs:
+  part:
+    description: "rule, build or recheck"
+    required: true
+  pr-number:
+    description: Pull request number. Defaults to the one that triggered the run
+    required: false
+    default: ${{ github.event.pull_request.number }}
+  workflow:
+    description: "recheck: file name of the workflow that calls the pipeline (e.g. pr.yml)"
+    required: false
+    default: pr.yml
+  wait-seconds:
+    description: "recheck: how long to wait for a run that is still in progress"
+    required: false
+    default: '1200'
+  token:
+    description: Token that reads the PR and the wiki (and re-runs a job, for `recheck`). Never printed
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: Docs check
+      run: python3 "${{ github.action_path }}"/docs_check.py "$PART"
+      shell: bash
+      env:
+        PART: ${{ inputs.part }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        WORKFLOW: ${{ inputs.workflow }}
+        WAIT_SECONDS: ${{ inputs.wait-seconds }}
+        REPOSITORY: ${{ github.repository }}
+        GITHUB_SERVER_URL: ${{ github.server_url }}
+        GH_TOKEN: ${{ inputs.part != 'build' && inputs.token || '' }}

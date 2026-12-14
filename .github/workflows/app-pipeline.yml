@@ -1,7 +1,7 @@
 name: app-pipeline
 
-# One graph for the PyQt app: Verify (PR title, dev dependency check, workflow audit, ruff) -> Tests
-# and Evidence in parallel -> Result. Tests is pyqt-app-ci written out as a job, minus the ruff:
+# One graph for the PyQt app: Verify (PR title, dev dependency check, workflow audit, ruff) -> Tests,
+# Docs (PRs into develop) and Evidence in parallel -> Result. Tests is pyqt-app-ci written out as a job, minus the ruff:
 # calling pyqt-app-ci would add its own concurrency group, which cancels a run on any event of the PR,
 # not only on a new commit, and its ruff step would run a second time. Result is the one job to require.
 
@@ -227,18 +227,62 @@ jobs:
       notion-token: ${{ secrets.notion-token }}
       notion-sync-token: ${{ secrets.notion-sync-token }}
 
+  # Help docs, for a PR into develop only: the label rule and the build of the help site. Both run once the
+  # checkout worked, so one run lists both problems. The wiki is read with the read-only token; the PR's own
+  # code (the site build) runs in a step that never receives it.
+  docs:
+    name: Docs
+    needs: verify
+    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'develop' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - id: checkout
+        name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - id: python
+        name: Setup Python
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      # The wiki branch of the PR when it exists, else the published one; exported as DOCS_WIKI.
+      - id: wiki
+        name: Wiki checkout
+        if: ${{ !cancelled() }}
+        uses: Kings-Platform/KingsActions/actions/wiki-checkout@v2
+
+      # The step name is read by the recheck to tell the verdict of the rule from a failed site build.
+      - name: Docs label rule
+        if: ${{ !cancelled() }}
+        uses: Maria-Cacau/Maria-Cacau-Actions/actions/docs-check@v2
+        with:
+          part: rule
+
+      - name: Docs site
+        if: ${{ !cancelled() && steps.python.outcome == 'success' && steps.wiki.outcome == 'success' }}
+        uses: Maria-Cacau/Maria-Cacau-Actions/actions/docs-check@v2
+        with:
+          part: build
+
   result:
     name: Result
-    needs: [verify, tests, evidence]
+    needs: [verify, tests, docs, evidence]
     # always(): a failed or skipped job upstream must still produce this check, and it must be red.
     if: ${{ always() }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
-      # Evidence is skipped only by its own `if` (a push) or because Verify failed, and then Verify
-      # itself is red; a cancelled job is not "skipped".
+      # Docs and Evidence are skipped only by their own `if` (a push, or a base other than develop) or
+      # because Verify failed, and then Verify itself is red; a cancelled job is not "skipped".
       - name: Check the jobs
         uses: Kings-Platform/KingsActions/actions/jobs-result@v2
         with:
           needs: ${{ toJSON(needs) }}
-          allow-skipped: evidence
+          allow-skipped: docs, evidence

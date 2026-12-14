@@ -67,9 +67,11 @@ class App:
         self.pid = 0
         self.recorder = None
 
-    def launch(self) -> None:
+    def launch(self, env: dict | None = None, ready: str | None = None) -> None:
+        """Starts the installed app. By default it runs in the test environment (fake data); a scenario that prepares its
+        own world gives the environment variables of the process and the status bar text that says the app is ready."""
         kill_app()
-        process = subprocess.Popen([str(EXE)], env=dict(os.environ, MC_ENVIRONMENT='test'))
+        process = subprocess.Popen([str(EXE)], env=dict(os.environ, MC_ENVIRONMENT='test') if env is None else env)
         self.pid = process.pid
 
         def attach() -> bool:
@@ -83,8 +85,9 @@ class App:
             raise RuntimeError('the app window did not appear in 60 s')
         user32.ShowWindow(self.window.handle, SW_MAXIMIZE)
         time.sleep(3)
-        if not until(lambda: 'Planilha selecionada' in self.text_of('status_bar.text'), 60):
-            raise RuntimeError(f'the fake sheet did not load: {self.text_of("status_bar.text")!r}')
+        ready = ready or 'Planilha selecionada'
+        if not until(lambda: ready in self.text_of('status_bar.text'), 60):
+            raise RuntimeError(f'the status bar never showed {ready!r}: {self.text_of("status_bar.text")!r}')
 
     def bounds(self) -> tuple[int, int, int, int]:
         """Visible rectangle of the app window (no invisible resize border, no taskbar), clamped to the screen."""
@@ -153,6 +156,15 @@ class App:
             if top.element_info.process_id == self.pid and top.handle != self.window.handle:
                 found.append(' | '.join(filter(None, [top.window_text()] + [e.window_text() for e in top.descendants()])))
         return found
+
+    def close_dialogs(self) -> None:
+        """Closes every other top-level window of the app process, so a dialog a scenario left open does not reach the next one."""
+        for top in Desktop(backend='uia').windows():
+            if top.element_info.process_id == self.pid and top.handle != self.window.handle:
+                try:
+                    top.close()
+                except Exception:
+                    pass
 
     def read_date(self, auto_id: str) -> str:
         """The date a date field shows. The cheap reading (window text) is tried first; the slow ones

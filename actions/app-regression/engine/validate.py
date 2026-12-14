@@ -50,8 +50,12 @@ def check_steps(scenario_id: str, run: dict, references: pathlib.Path, folder: p
             problems.append(f'o passo falhou durante a execução: {step.get("error", "")}')
         if not result['ok']:
             problems.append(f'imagem: {result["why"]}')
-        if step.get('dialogs'):
-            problems.append(f'diálogo inesperado: {step["dialogs"]}')
+        promised = step.get('expected_dialog', '')
+        unexpected = [d for d in step.get('dialogs', []) if not promised or promised not in d]
+        if unexpected:
+            problems.append(f'diálogo inesperado: {unexpected}')
+        if promised and not any(promised in d for d in step.get('dialogs', [])):
+            problems.append(f'o diálogo com "{promised}" não estava aberto')
         reads = [{'label': expected.label(key, vocabulary), 'value': value} for key, value in step.get('reads', {}).items()]
         rows.append({'n': step['n'], 'keyword': step['keyword'], 'text': step['text'], 'shot': step['shot'], 'reads': reads,
                      'image': result, 'dialogs': step.get('dialogs', []), 'ok': not problems, 'problems': problems,

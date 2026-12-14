@@ -29,12 +29,13 @@ class App:
         self.recorder = None
         self.killed = False
 
-    def launch(self): LAUNCHES.append(1)
+    def launch(self, env=None, ready=None): LAUNCHES.append((env, ready))
+    def close_dialogs(self): self.dialogs_closed = True
     def kill(self): self.killed = True
     def bounds(self): return (0, 0, 120, 80)
     def window_size(self): return (120, 80)
     def grab(self): return Image.fromarray(np.full((80, 120, 3), 240, np.uint8))
-    def dialogs(self): return []
+    def dialogs(self): return list(getattr(self, 'open_dialogs', []))
     def until(self, condition, seconds=20): return bool(condition())
     def find(self, auto_id): return Element(self, auto_id)
     def rect_of(self, auto_id): return [1, 2, 30, 20]

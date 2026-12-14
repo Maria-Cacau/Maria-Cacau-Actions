@@ -89,8 +89,9 @@ class Context:
     def value(self, key: str):
         return next(e['value'] for e in self.parsed['expectations'] if e['key'] == key)
 
-    def step(self, action, mask_ids: tuple[str, ...] = ()) -> None:
-        """Runs `action(app)` (returns the dict of values read through UI Automation), then captures the window."""
+    def step(self, action, mask_ids: tuple[str, ...] = (), dialog: str = '') -> None:
+        """Runs `action(app)` (returns the dict of values read through UI Automation), then captures the window.
+        `dialog` is the text of a dialog the line promises: it must be open at the capture, and is the only one allowed."""
         index = len(self.steps)
         line = self.parsed['lines'][index]
         if self.app.recorder:
@@ -108,7 +109,7 @@ class Context:
         size = self.app.shot(self.folder / name)
         self.steps.append({'n': index + 1, 'keyword': line['keyword'], 'text': line['text'], 'shot': name, 'ok': not error, 'error': error,
                            'seconds': round(time.time() - started, 2), 'reads': reads, 'masks': masks, 'size': list(size),
-                           'dialogs': self.app.dialogs()})
+                           'dialogs': self.app.dialogs(), 'expected_dialog': dialog})
         print('PASS' if not error else 'FAIL', self.scenario['id'], line['keyword'], line['text'], reads, error, flush=True)
 
 
@@ -144,10 +145,12 @@ class Session:
         self.app = None
         self.previous_clean = False
 
-    def prepare(self, start: str) -> str:
+    def prepare(self, start: str, environment=None) -> str:
         if start != 'launch' and start not in self.states:
             raise RunError(f'the scenario starts from {start!r}, but states.py declares no reset for it')
         action, why = decide(self.app is not None, self.previous_clean, start)
+        if environment is not None:
+            action, why = 'launch', 'o cenário prepara o próprio ambiente'
         if action == 'reset':
             try:
                 self.states[start](self.app)
@@ -156,8 +159,9 @@ class Session:
                 action, why = 'launch', f'não voltou a {start} ({exc!r:.200}): app reaberto'
         if self.app is not None:
             self.app.kill()
+        env, ready = environment() if environment else (None, None)
         self.app = self.driver.App()
-        self.app.launch()
+        self.app.launch(env, ready)
         return f'app aberto: {why}'
 
     def finish(self, clean: bool) -> None:
@@ -177,7 +181,7 @@ def run_scenario(entry: dict, scenario: dict, function, vocabulary: dict, out: p
     started = time.time()
     sampler, ctx, fatal, how = None, None, '', ''
     try:
-        how = session.prepare(start)
+        how = session.prepare(start, getattr(function, 'environment', None))
         app = session.app
         recorder = overlay.Recorder(app.grab, app.window_size, time.time)
         app.recorder = recorder
@@ -195,6 +199,7 @@ def run_scenario(entry: dict, scenario: dict, function, vocabulary: dict, out: p
             sampler.finish(folder / 'run.gif')
         if session.app is not None:
             session.app.recorder = None
+            session.app.close_dialogs()
     steps = ctx.steps if ctx else []
     if fatal and steps:
         steps[-1]['ok'], steps[-1]['error'] = False, steps[-1]['error'] or fatal

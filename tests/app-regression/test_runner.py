@@ -114,6 +114,7 @@ class RunWithFakeAppTests(unittest.TestCase):
     def test_a_failed_reset_restarts_the_app(self):
         with tempfile.TemporaryDirectory():
             functions, states = runner.load_tests(TESTS)
+            fake_app.LAUNCHES.clear()
             states['products-empty'] = lambda app: 1 / 0
             session = runner.Session(FakeDriver, states)
             self.assertTrue(session.prepare('launch').startswith('app aberto'))
@@ -136,6 +137,34 @@ class RunWithFakeAppTests(unittest.TestCase):
                 self.assertEqual(len(fake_app.LAUNCHES), 2)
             finally:
                 functions['test_query_by_click_updates_cards'].changes_settings = False
+
+    def test_a_scenario_with_its_own_environment_launches_the_app_with_it(self):
+        functions, states = runner.load_tests(TESTS)
+        fake_app.LAUNCHES.clear()
+        session = runner.Session(FakeDriver, states)
+        session.prepare('launch')
+        session.finish(True)
+        how = session.prepare('products-empty', lambda: ({'A': '1'}, 'Credenciais não configuradas'))
+        self.assertIn('o cenário prepara o próprio ambiente', how)
+        self.assertEqual(fake_app.LAUNCHES, [(None, None), ({'A': '1'}, 'Credenciais não configuradas')])
+
+    def test_a_dialog_the_line_promises_is_not_a_problem_and_another_one_is(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp) / 'regression'
+            self.run_all(tmp, ['MCBDD-2'], SCENARIOS)
+            record = json.loads((out / 'MCBDD-2' / 'scenario.json').read_text(encoding='utf-8'))
+            refs = self.references(out, tmp)
+            entry = {'id': 'MCBDD-2', 'test': 't'}
+
+            def problems(dialogs, promised):
+                record['steps'][0]['dialogs'], record['steps'][0]['expected_dialog'] = dialogs, promised
+                (out / 'MCBDD-2' / 'scenario.json').write_text(json.dumps(record), encoding='utf-8')
+                return validate.validate_scenario(entry, SCENARIOS['MCBDD-2'], out, refs, pathlib.Path(tmp) / f'ev{len(dialogs)}{bool(promised)}', VOCABULARY)['problems']
+
+            self.assertEqual(problems(['Erro DS06 | Falha'], 'Erro DS06'), [])
+            self.assertTrue(any('inesperado' in p for p in problems(['Outro'], 'Erro DS06')))
+            self.assertTrue(any('não estava aberto' in p for p in problems([], 'Erro DS06')))
+            self.assertTrue(any('inesperado' in p for p in problems(['Erro DS06'], '')))
 
     def test_an_undeclared_start_state_fails_the_scenario_with_a_message(self):
         session = runner.Session(FakeDriver, {})

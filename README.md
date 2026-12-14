@@ -1509,7 +1509,7 @@ valor prometido que nenhum passo lê reprova. Os cliques usam `app.click(id)` (�
 **Aceitar as referências:** o [`app-regression-accept`](.github/workflows/app-regression-accept.yml) copia as imagens do
 artefato `regression` de uma execução para `tests/regression/references` e commita no branch de release com o bot, para uma
 pessoa revisar o diff no PR. O repo do app o chama com um `workflow_dispatch` (rodado **no branch de release**: em outro
-branch o motor recusa) com o id da execução e, opcionalmente, os ids dos cenários. Ele não aprova nada: o `Approval` continua
+branch o motor recusa) com o id da execução e, opcionalmente, os ids dos cenários (o input `branch` do reusable é para quem dispara por outro evento e já sabe o branch de release). Ele não aprova nada: o `Approval` continua
 sendo de uma pessoa. O push do bot dispara o PR de novo (sem a chave do bot, o token padrão commita mas não dispara).
 
 ```yaml

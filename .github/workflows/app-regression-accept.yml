@@ -21,6 +21,11 @@ on:
         required: false
         type: string
         default: tests/regression
+      branch:
+        description: Release branch to commit to. Empty = the branch the workflow runs on (the case of a workflow_dispatch started on it)
+        required: false
+        type: string
+        default: ''
       release-prefix:
         description: Only a branch that starts with this prefix can be accepted into
         required: false
@@ -33,7 +38,7 @@ on:
 
 # Two accepts into one branch must not overlap.
 concurrency:
-  group: app-regression-accept-${{ github.ref }}
+  group: app-regression-accept-${{ inputs.branch || github.ref }}
   cancel-in-progress: false
 
 permissions: {}
@@ -57,6 +62,7 @@ jobs:
       - uses: actions/checkout@v7  # zizmor: ignore[artipacked]
         with:
           token: ${{ steps.bot.outputs.token }}
+          ref: ${{ inputs.branch || github.ref_name }}
 
       - uses: actions/download-artifact@v8
         with:
@@ -69,7 +75,7 @@ jobs:
         with:
           command: accept
           tests-dir: ${{ inputs.tests-dir }}
-          head-ref: ${{ github.ref_name }}
+          head-ref: ${{ inputs.branch || github.ref_name }}
           release-prefix: ${{ inputs.release-prefix }}
           run-dir: regression-run
           ids: ${{ inputs.ids }}

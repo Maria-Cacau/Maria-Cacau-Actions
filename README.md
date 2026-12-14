@@ -1046,36 +1046,37 @@ check obrigatório e passa a valer, porque o `Result` o inclui.
 
 O app PyQt (`Maria-Cacau-App`) tem **um** workflow por PR, o `pr.yml` do consumidor, que chama o
 `app-pipeline`. Ele reúne o `app-ci` e o PR de `pre-merge` (evidência) e acrescenta a auditoria dos
-workflows e a checagem de dependência de pré-release. O `recheck` e o `evidence-sweep` são os mesmos do
+workflows, a checagem de dependência de pré-release e o `Lint` (ruff e pylint). O `recheck` e o `evidence-sweep` são os mesmos do
 [pipeline de docs e assets](#pipeline-de-pr-docs-e-assets). O padrão está no
 [README dos fluxos do KingsActions](https://github.com/Kings-Platform/KingsActions/blob/main/.github/workflows/README.md).
 
 ```mermaid
 flowchart LR
-  V[Verify] --> T[Tests] --> R[Result]
+  V[Verify] --> L[Lint] --> T[Tests] --> R[Result]
   V --> D["Docs (PR para develop)"] --> R
   V --> E[Evidence] --> R
 ```
 
 | Workflow | Para quê |
 |---|---|
-| [`app-pipeline`](.github/workflows/app-pipeline.yml) | App PyQt: `Verify`, `Tests`, `Docs`, `Evidence` e `Result` |
+| [`app-pipeline`](.github/workflows/app-pipeline.yml) | App PyQt: `Verify`, `Lint`, `Tests`, `Docs`, `Evidence` e `Result` |
 
 ### O que cada job faz
 
 | Job | Faz | Roda |
 |---|---|---|
-| `Verify` | Título do PR (só com `pr-title: true`), dependência de pré-release no `pyproject.toml` (PR para `main` ou `release/*`), auditoria dos workflows (zizmor, falha em `high`) e `ruff check` no pacote (com `ruff: true`). O ruff só lê o código e o `pyproject.toml`: instala a ferramenta, não o projeto. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título e dependência só em PR |
-| `Tests` | No `windows-2025`, do mais barato ao mais caro, parando no primeiro que falha: instala o projeto, compila o pacote, importa todos os módulos, smoke tests e testes unitários. É o `pyqt-app-ci` sem o ruff; smoke e testes são pulados, com aviso, enquanto a pasta não existe | Depois do `Verify`; roda também em rascunho |
+| `Verify` | Título do PR (só com `pr-title: true`), dependência de pré-release no `pyproject.toml` (PR para `main` ou `release/*`), auditoria dos workflows (zizmor, falha em `high`). Só as regras do PR: o código é do `Lint`. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título e dependência só em PR |
+| `Lint` | No `ubuntu-latest`: `ruff check` no pacote (com `ruff: true`) e, se o repositório tem `pylintrc.toml` na raiz, `pylint --rcfile pylintrc.toml <pacote>`. Os dois bloqueiam e os dois sempre rodam, então uma execução lista os problemas de ambos. Sem o `pylintrc.toml` o pylint é pulado, com um aviso. As duas ferramentas só leem o código (as regras do pylint são `duplicate-code`, `unreachable` e `redefined-outer-name`, que não resolvem imports): instala a ferramenta, não o app nem as dependências dele | Depois do `Verify`; roda também em rascunho |
+| `Tests` | No `windows-2025`, do mais barato ao mais caro, parando no primeiro que falha: instala o projeto, compila o pacote, importa todos os módulos, smoke tests e testes unitários. É o `pyqt-app-ci` sem o ruff; smoke e testes são pulados, com aviso, enquanto a pasta não existe | Depois do `Lint`: um `Lint` vermelho não gasta o runner do Windows; roda também em rascunho |
 | `Docs` | Ajuda do app, no `ubuntu-latest`: a [regra de labels](#ajuda-do-pr-docs) e o build do site de ajuda. Os dois rodam sempre, então uma execução lista os dois problemas | PR com base `develop`, depois do `Verify`; roda também em rascunho |
 | `Evidence` | Rascunho passa; label `no-evidence` passa; senão exige EVD `Aprovada` na seção `Evidências`, e preenche o PR na evidência | PR, depois do `Verify` |
-| `Result` | Só verde se todos os anteriores passaram. Pulado só conta como verde para `Docs` e `Evidence`, e só quando é pulado de verdade (push, ou base que não é `develop`); um `Verify` vermelho mantém o `Result` vermelho | Sempre |
+| `Result` | Só verde se todos os anteriores passaram. Pulado só conta como verde para `Docs` e `Evidence`, e só quando é pulado de verdade (push, ou base que não é `develop`); um `Verify` ou `Lint` vermelho (ou cancelado) mantém o `Result` vermelho, mesmo com o `Tests` pulado por causa dele | Sempre |
 
 O `Tests` é um job, e não uma chamada ao `pyqt-app-ci`, por dois motivos: o grupo de `concurrency` dele
 cancelaria a execução a cada evento do PR (e não só a cada commit novo), e o ruff dele rodaria uma segunda
-vez, já que o `Verify` o roda. O `ruff check` é só no pacote, como o `app-ci`: não há `ruff format --check`.
+vez, já que o `Lint` o roda. O `ruff check` é só no pacote, como o `app-ci`: não há `ruff format --check`.
 
-**Nomes dos checks.** Com o job do consumidor chamado `pipeline`: `pipeline / Verify`, `pipeline / Tests`,
+**Nomes dos checks.** Com o job do consumidor chamado `pipeline`: `pipeline / Verify`, `pipeline / Lint`, `pipeline / Tests`,
 `pipeline / Evidence / evidence / evidence` e `pipeline / Result`. **O único a exigir é `pipeline / Result`.**
 
 ### Ajuda do PR (Docs)
@@ -1120,8 +1121,8 @@ O PR de fork não é reexecutado: o token dele não reexecuta jobs.
 
 | PR | `Verify` | `Tests` | `Evidence` |
 |---|---|---|---|
-| `release/X.Y.Z` → `main` (aberto pelo `pr-release`, título `Release X.Y.Z`, sem label) | A dependência de pré-release é checada (a base é `main`): o `pyproject.toml` da release não pode fixar `-dev` nem `.devN`. O título não é checado (`pr-title: false`) | Roda | Igual ao `pre-merge` de hoje: sem a label `no-evidence` e sem EVD na descrição, falha. O PR de release precisa de uma das duas |
-| Sync (`gitflow-sync`, com `no-evidence`) → `develop` ou `epic/**` | A base não é guardada: a checagem de dependência é pulada pela própria action | Roda | A label `no-evidence` passa |
+| `release/X.Y.Z` → `main` (aberto pelo `pr-release`, título `Release X.Y.Z`, sem label) | A dependência de pré-release é checada (a base é `main`): o `pyproject.toml` da release não pode fixar `-dev` nem `.devN`. O título não é checado (`pr-title: false`) | Roda, depois do `Lint` | Igual ao `pre-merge` de hoje: sem a label `no-evidence` e sem EVD na descrição, falha. O PR de release precisa de uma das duas |
+| Sync (`gitflow-sync`, com `no-evidence`) → `develop` ou `epic/**` | A base não é guardada: a checagem de dependência é pulada pela própria action | Roda, depois do `Lint` | A label `no-evidence` passa |
 
 `Docs` roda só nos PRs com base `develop`: o de release e o de épica pulam, sem falhar. O de sync para a
 `develop` roda, e a label `gitflow-sync` passa.
@@ -1132,7 +1133,8 @@ O `pr.yml` escuta só `opened`, `synchronize`, `reopened` e `ready_for_review`: 
 dispara **uma** execução, não uma por label (o `pre-merge` de hoje também escuta `labeled`, `unlabeled`,
 `edited` e `converted_to_draft`). Concorrência, permissões e reexecução são as do
 [pipeline de módulo](#eventos-labels-e-reexecução): o `recheck` reexecuta o `Verify` (título) ou só o
-`Evidence` (descrição) quando a edição muda o veredito, e uma label `no-evidence` posta depois pede
+`Evidence` (descrição) quando a edição muda o veredito (reexecutar o `Verify` reexecuta o `Lint`, o `Tests` e o
+`Result`; o `Docs` e o `Evidence` também dependem dele), e uma label `no-evidence` posta depois pede
 *Re-run job* no `Evidence`. Já as labels `enhancement` e `no-docs` fazem o `recheck` reexecutar o job
 `Docs` (ver [Ajuda do PR](#ajuda-do-pr-docs)).
 
@@ -1143,8 +1145,9 @@ dispara **uma** execução, não uma por label (o `pre-merge` de hoje também es
 | `pr-title` | `false` | `true` exige o tipo de release no título. O app deixa desligado: os títulos dele não têm tipo |
 | `dev-dependency-check` | `true` | Falha o PR para `main` ou `release/*` se o `pyproject.toml` fixa pré-release |
 | `extra-patterns` | vazio | Regexes extras de pré-release, uma por linha |
-| `ruff` | `true` | Roda o `ruff check` no pacote, no `Verify` |
+| `ruff` | `true` | Roda o `ruff check` no pacote, no `Lint` |
 | `ruff-version` | `0.17.7` | Versão do ruff |
+| `pylint-version` | `4.2.0` | Versão do pylint. Roda só se o repositório tem `pylintrc.toml`; sem ele o passo é pulado, com um aviso. Não tem input para desligar |
 | `runs-on` | `windows-2025` | Runner do `Tests`, fixado porque o Qt tem a plataforma real no Windows |
 | `timeout` | `15` | Timeout do `Tests`, em minutos |
 | `package` | `maria_cacau` | Pacote do app: compilado, importado e lintado |
@@ -1160,7 +1163,7 @@ preenchido na evidência).
 ### Exemplo: Maria-Cacau-App
 
 O job `pipeline` precisa da união das permissões dos jobs de dentro: `actions: write` é do `Evidence`,
-`contents: read` e `pull-requests: read` são do `Verify` e do `Docs` (que lê a wiki).
+`contents: read` e `pull-requests: read` são do `Verify` e do `Docs` (que lê a wiki); o `Lint` só usa `contents: read`.
 
 ```yaml
 # Maria-Cacau-App/.github/workflows/pr.yml

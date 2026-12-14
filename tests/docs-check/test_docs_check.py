@@ -303,8 +303,19 @@ class WorkflowWiringTests(unittest.TestCase):
 
     def test_result_waits_for_docs_and_accepts_its_skip(self):
         result = self.read(".github/workflows/app-pipeline.yml").split("  result:\n")[1]
-        self.assertIn("needs: [verify, tests, docs, evidence]", result)
+        self.assertIn("needs: [verify, lint, tests, docs, evidence]", result)
         self.assertIn("allow-skipped: docs, evidence", result)
+
+    def test_lint_blocks_the_tests_and_nothing_else(self):
+        text = self.read(".github/workflows/app-pipeline.yml")
+        lint = text.split("  lint:\n")[1].split("\n  # Cheapest first")[0]
+        self.assertIn("name: Lint\n", lint)
+        self.assertIn("needs: verify", lint)
+        self.assertIn("hashFiles('pylintrc.toml')", lint)
+        self.assertIn('pylint --rcfile pylintrc.toml "$PACKAGE"', lint)
+        self.assertIn("needs: [verify, lint]", text.split("    name: Tests\n")[1].split("\n    runs-on")[0])
+        self.assertIn("needs: verify\n", text.split("  evidence:\n")[1].split("\n  docs:")[0])
+        self.assertIn("needs: verify\n", text.split("  docs:\n")[1].split("\n  result:")[0])
 
     def test_site_build_never_gets_the_token(self):
         self.assertIn("GH_TOKEN: ${{ inputs.part != 'build' && inputs.token || '' }}", self.read("actions/docs-check/action.yml"))

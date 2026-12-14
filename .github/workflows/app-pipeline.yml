@@ -1,9 +1,10 @@
 name: app-pipeline
 
-# One graph for the PyQt app: Verify (PR title, dev dependency check, workflow audit, ruff) -> Tests,
-# Docs (PRs into develop) and Evidence in parallel -> Result. Tests is pyqt-app-ci written out as a job, minus the ruff:
-# calling pyqt-app-ci would add its own concurrency group, which cancels a run on any event of the PR,
-# not only on a new commit, and its ruff step would run a second time. Result is the one job to require.
+# One graph for the PyQt app: Verify (PR title, dev dependency check, workflow audit) -> Lint (ruff, pylint)
+# -> Tests; Docs (PRs into develop) and Evidence wait only for Verify -> Result. Tests is pyqt-app-ci written
+# out as a job, minus the ruff: calling pyqt-app-ci would add its own concurrency group, which cancels a run on
+# any event of the PR, not only on a new commit, and its ruff step would run a second time. Result is the one
+# job to require.
 
 on:
   workflow_call:
@@ -24,7 +25,7 @@ on:
         type: string
         default: ''
       ruff:
-        description: "'true' roda o ruff no pacote, no Verify"
+        description: "'true' roda o ruff no pacote, no Lint"
         required: false
         type: boolean
         default: true
@@ -33,6 +34,11 @@ on:
         required: false
         type: string
         default: '0.17.7'
+      pylint-version:
+        description: Versão do pylint (roda só se o repositório tem pylintrc.toml)
+        required: false
+        type: string
+        default: '4.2.0'
       runs-on:
         description: Runner dos testes; fixado porque o Qt tem a plataforma real no Windows
         required: false
@@ -139,7 +145,29 @@ jobs:
           extra-patterns: ${{ inputs.extra-patterns }}
           base-ref: ${{ github.base_ref }}
 
-      # Ruff reads the source as text and the pyproject.toml settings: it needs the tool, not the project.
+  # Code checks, after the pull request rules and before the Windows runner is paid for. Both tools read the
+  # source as text, so they need the tool, not the project. Every step runs once the Python setup worked, so one
+  # run lists the problems of both; any failure fails the job and, through `needs`, skips Tests.
+  lint:
+    name: Lint
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - id: checkout
+        name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - id: python
+        name: Setup Python
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
       - id: ruff
         name: Ruff install
         if: ${{ !cancelled() && steps.python.outcome == 'success' && inputs.ruff }}
@@ -155,12 +183,33 @@ jobs:
         env:
           PACKAGE: ${{ inputs.package }}
 
+      # The rules live in the repository's pylintrc.toml; without it there is nothing to run.
+      - id: pylint
+        name: Pylint install
+        if: ${{ !cancelled() && steps.python.outcome == 'success' && hashFiles('pylintrc.toml') != '' }}
+        run: python -m pip install "pylint==$PYLINT_VERSION"
+        shell: bash
+        env:
+          PYLINT_VERSION: ${{ inputs.pylint-version }}
+
+      - name: Pylint
+        if: ${{ !cancelled() && steps.pylint.outcome == 'success' }}
+        run: pylint --rcfile pylintrc.toml "$PACKAGE"
+        shell: bash
+        env:
+          PACKAGE: ${{ inputs.package }}
+
+      - name: Pylint skipped
+        if: ${{ !cancelled() && steps.python.outcome == 'success' && hashFiles('pylintrc.toml') == '' }}
+        run: echo "::notice title=Pylint::pylintrc.toml not found in the repository; pylint skipped"
+        shell: bash
+
   # Cheapest first, stopping at the first failure: install, compile, import every module, smoke tests,
   # unit tests. The smoke and unit steps skip with a notice while their folder does not exist. Runs on
   # a draft too, as the standalone app-ci did.
   tests:
     name: Tests
-    needs: verify
+    needs: [verify, lint]
     runs-on: ${{ inputs.runs-on }}
     timeout-minutes: ${{ inputs.timeout }}
     permissions:
@@ -272,14 +321,15 @@ jobs:
 
   result:
     name: Result
-    needs: [verify, tests, docs, evidence]
+    needs: [verify, lint, tests, docs, evidence]
     # always(): a failed or skipped job upstream must still produce this check, and it must be red.
     if: ${{ always() }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
       # Docs and Evidence are skipped only by their own `if` (a push, or a base other than develop) or
-      # because Verify failed, and then Verify itself is red; a cancelled job is not "skipped".
+      # because Verify failed, and then Verify itself is red. Lint and Tests are never allowed to be skipped:
+      # a red Lint skips Tests, and the red Lint is what fails this check. A cancelled job is not "skipped".
       - name: Check the jobs
         uses: Kings-Platform/KingsActions/actions/jobs-result@v2
         with:

@@ -1307,6 +1307,40 @@ jobs:
       actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
 ```
 
+### Depois da release do app
+
+O `app-distribution` devolve dois outputs: `released` (`'true'` só quando esta execução publicou a release;
+vazio se nada foi publicado, `'false'` se a release já existia) e `tag` (a tag criada). Um job que roda depois
+só quando `released == 'true'` publica o site a partir dessa tag:
+
+```yaml
+jobs:
+  app-distribution:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-distribution.yml@v2
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+
+  site:
+    needs: app-distribution
+    if: needs.app-distribution.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page-url }}
+    permissions:
+      contents: read
+      pull-requests: read
+      pages: write
+      id-token: write
+    steps:
+      - id: site
+        uses: Kings-Platform/KingsActions/actions/site-publish@v2
+        with:
+          tag: ${{ needs.app-distribution.outputs.tag }}
+          command: python -m docs_site
+          site-dir: build/docs-site/site
+```
+
 ### Dev release de módulo sem CI
 
 O `module-dev-release` também aceita `skip-ci` (padrão `false`): o pre-release sai mesmo com o CI

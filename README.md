@@ -1506,6 +1506,17 @@ def test_query_by_click_updates_cards(ctx):
 Cada `ctx.step` devolve o que leu pela UI Automation, com a chave do valor esperado (`orders`, `product:Bombom`...). Um
 valor prometido que nenhum passo lê reprova. Os cliques usam `app.click(id)` (é o que desenha o anel no GIF).
 
+Duas coisas além disso, só para quem precisa:
+
+- **Diálogo prometido:** `ctx.step(ação, dialog='Erro DS06')`. A linha promete um diálogo: ele precisa estar aberto na captura e é o
+  único permitido (qualquer outro, ou a falta dele, reprova). Os diálogos do app e os do Windows (abrir/salvar arquivo) são filhos da
+  janela principal na UI Automation; o motor os enxerga e os fecha ao fim do cenário.
+- **Ambiente próprio:** `@scenario(start='launch', changes_settings=True, environment=função)`. A função roda logo antes de abrir o
+  app e devolve `(variáveis de ambiente do processo, texto da barra de status que indica app pronto)`. Serve para abrir o app sem
+  `MC_ENVIRONMENT=test`, com a pasta de dados semeada e os serviços externos simulados por um proxy local. O app sempre é aberto de novo.
+
+Para rodar só alguns cenários enquanto os testes são escritos, o comando `scenarios` da action aceita `only: 'MCBDD-4 MCBDD-5'` (vazio = todos os cobertos).
+
 **Aceitar as referências:** o [`app-regression-accept`](.github/workflows/app-regression-accept.yml) copia as imagens do
 artefato `regression` de uma execução para `tests/regression/references` e commita no branch de release com o bot, para uma
 pessoa revisar o diff no PR. O repo do app o chama com um `workflow_dispatch` (rodado **no branch de release**: em outro

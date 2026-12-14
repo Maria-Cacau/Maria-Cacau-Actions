@@ -34,10 +34,11 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 |---|---|
 | `.github/workflows/` | Wrappers (`on: workflow_call`) que chamam o workflow de mesmo nome do [KingsActions](https://github.com/Kings-Platform/KingsActions) (`@v2`) com os valores da Maria Cacau. O contrato (inputs, outputs) é o que os repos consumidores usam e não muda |
 | `actions/assets-generate/` | Composite Action que roda o gerador do módulo de assets. Ver [Módulo de assets](#módulo-de-assets) |
+| `actions/docs-check/` | Composite Action da checagem de ajuda do PR do app: regra de labels e build do site. Ver [Pipeline de PR: app](#pipeline-de-pr-app) |
 | `.github/workflows/main.yml`, `pr.yml` | CI do próprio repo. O `pr.yml` é um grafo só, `Verify` (título do PR e auditoria dos workflows) → `Tests` (Bats) → `Result`, e `Result` é o único check a exigir; o `title-recheck.yml` roda `Verify` de novo quando uma edição do título muda o veredito. A cada merge na `main`, o `main.yml` roda `ci` (o `pr.yml`) → `release` (versão pelo título do PR) → `deploy` (move a tag de major) |
 | `zizmor.yml` | Política do zizmor: actions do GitHub e do KingsActions por tag, o resto por hash |
 
-A única action própria é a `assets-generate`: as demais Composite Actions e a lógica de build/release
+As actions próprias são a `assets-generate` e a `docs-check`: as demais Composite Actions e a lógica de build/release
 ficam no KingsActions. Este repo só define *o que é específico da Maria Cacau*, como plugin `pyqt6`,
 diretório de assets do Nuitka, `tzdata`, tags sem prefixo `v` e o badge laranja.
 
@@ -1053,12 +1054,13 @@ workflows e a checagem de dependência de pré-release. O `recheck` e o `evidenc
 ```mermaid
 flowchart LR
   V[Verify] --> T[Tests] --> R[Result]
+  V --> D["Docs (PR para develop)"] --> R
   V --> E[Evidence] --> R
 ```
 
 | Workflow | Para quê |
 |---|---|
-| [`app-pipeline`](.github/workflows/app-pipeline.yml) | App PyQt: `Verify`, `Tests`, `Evidence` e `Result` |
+| [`app-pipeline`](.github/workflows/app-pipeline.yml) | App PyQt: `Verify`, `Tests`, `Docs`, `Evidence` e `Result` |
 
 ### O que cada job faz
 
@@ -1066,8 +1068,9 @@ flowchart LR
 |---|---|---|
 | `Verify` | Título do PR (só com `pr-title: true`), dependência de pré-release no `pyproject.toml` (PR para `main` ou `release/*`), auditoria dos workflows (zizmor, falha em `high`) e `ruff check` no pacote (com `ruff: true`). O ruff só lê o código e o `pyproject.toml`: instala a ferramenta, não o projeto. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título e dependência só em PR |
 | `Tests` | No `windows-2025`, do mais barato ao mais caro, parando no primeiro que falha: instala o projeto, compila o pacote, importa todos os módulos, smoke tests e testes unitários. É o `pyqt-app-ci` sem o ruff; smoke e testes são pulados, com aviso, enquanto a pasta não existe | Depois do `Verify`; roda também em rascunho |
+| `Docs` | Ajuda do app, no `ubuntu-latest`: a [regra de labels](#ajuda-do-pr-docs) e o build do site de ajuda. Os dois rodam sempre, então uma execução lista os dois problemas | PR com base `develop`, depois do `Verify`; roda também em rascunho |
 | `Evidence` | Rascunho passa; label `no-evidence` passa; senão exige EVD `Aprovada` na seção `Evidências`, e preenche o PR na evidência | PR, depois do `Verify` |
-| `Result` | Só verde se todos os anteriores passaram. Pulado só conta como verde para `Evidence`, e só quando é pulado de verdade (push); um `Verify` vermelho mantém o `Result` vermelho | Sempre |
+| `Result` | Só verde se todos os anteriores passaram. Pulado só conta como verde para `Docs` e `Evidence`, e só quando é pulado de verdade (push, ou base que não é `develop`); um `Verify` vermelho mantém o `Result` vermelho | Sempre |
 
 O `Tests` é um job, e não uma chamada ao `pyqt-app-ci`, por dois motivos: o grupo de `concurrency` dele
 cancelaria a execução a cada evento do PR (e não só a cada commit novo), e o ruff dele rodaria uma segunda
@@ -1076,12 +1079,53 @@ vez, já que o `Verify` o roda. O `ruff check` é só no pacote, como o `app-ci`
 **Nomes dos checks.** Com o job do consumidor chamado `pipeline`: `pipeline / Verify`, `pipeline / Tests`,
 `pipeline / Evidence / evidence / evidence` e `pipeline / Result`. **O único a exigir é `pipeline / Result`.**
 
+### Ajuda do PR (Docs)
+
+A ajuda do app mora na wiki do repositório (`<repo>.wiki.git`). A mudança de ajuda de um PR é a branch
+`pr-<número>` dessa wiki (ver [Wiki publicada no merge](#wiki-publicada-no-merge)). O job lê as labels na
+hora (não do evento) e aplica:
+
+| Label do PR | Resultado |
+|---|---|
+| `no-docs` | Passa, junto com qualquer outra label. Nem lê a wiki |
+| `enhancement` | Falha, dizendo o que falta e as duas saídas, se a wiki não tem a branch `pr-<número>`; passa se tem |
+| `bug`, `tests`, `CI-CD`, `gitflow-sync` | Passam |
+| `documentation` | Passa: não pede mudança de ajuda |
+| Nenhuma label | Passa: a regra só exige ajuda de `enhancement` |
+| Várias | `enhancement` ainda exige a ajuda, a menos que haja `no-docs` |
+| Wiki inacessível | Falha com mensagem clara, nunca passa. Só quando a regra precisa ler a wiki (`enhancement` sem `no-docs`) |
+
+**PR de épica** (branch de origem `epic/*`, no próprio repo): a ajuda chegou pelos PRs menores, então a
+épica não tem branch `pr-<número>`. Ela passa quando a wiki publicada tem o commit `Merge wiki for #<n>`
+(o que o `wiki-sync` escreve ao publicar) de ao menos um PR mergeado na épica. Os PRs mergeados vêm da API,
+em até 3 páginas de 100 PRs fechados, os mais recentes primeiro. Uma branch `epic/*` de fork não conta como
+épica.
+
+**O site.** Qualquer que seja a label, o job monta o site de ajuda: clona a wiki (a branch `pr-<número>` se
+existe, senão a publicada) na pasta `DOCS_WIKI`, instala `tools/docs_site/requirements.txt` e roda
+`python -m tools.docs_site`. Saída diferente de zero falha o job, e as últimas 10 linhas da saída (já em
+português) viram a anotação do erro. Sem `tools/docs_site` no checkout (a `develop` ainda não tem), o passo
+é pulado com um aviso. O código do PR roda num passo sem token: a wiki é lida com o token só de leitura
+em passos anteriores.
+
+**Reexecução.** Uma label posta depois da execução não dispara o pipeline. O job `docs` do
+[`recheck`](.github/workflows/recheck.yml) escuta `labeled` e `unlabeled` de `enhancement` e `no-docs`,
+espera a execução terminar e reexecuta o job `Docs` (e o `Result`) com a action
+[`job-rerun`](https://github.com/Kings-Platform/KingsActions#example-re-run-one-job) do KingsActions, sem
+commit novo. Não calcula veredito: a regra relê as labels ao rodar de novo, então toda troca dessas duas
+labels reexecuta o job, mesmo quando o resultado seria o mesmo. O consumidor precisa de `types: [edited, labeled,
+unlabeled]` no `recheck.yml` (ver o exemplo abaixo), e da label `no-docs` criada no repo.
+O PR de fork não é reexecutado: o token dele não reexecuta jobs.
+
 ### PRs de release e de sync
 
 | PR | `Verify` | `Tests` | `Evidence` |
 |---|---|---|---|
 | `release/X.Y.Z` → `main` (aberto pelo `pr-release`, título `Release X.Y.Z`, sem label) | A dependência de pré-release é checada (a base é `main`): o `pyproject.toml` da release não pode fixar `-dev` nem `.devN`. O título não é checado (`pr-title: false`) | Roda | Igual ao `pre-merge` de hoje: sem a label `no-evidence` e sem EVD na descrição, falha. O PR de release precisa de uma das duas |
 | Sync (`gitflow-sync`, com `no-evidence`) → `develop` ou `epic/**` | A base não é guardada: a checagem de dependência é pulada pela própria action | Roda | A label `no-evidence` passa |
+
+`Docs` roda só nos PRs com base `develop`: o de release e o de épica pulam, sem falhar. O de sync para a
+`develop` roda, e a label `gitflow-sync` passa.
 
 ### Eventos e reexecução
 
@@ -1090,7 +1134,8 @@ dispara **uma** execução, não uma por label (o `pre-merge` de hoje também es
 `edited` e `converted_to_draft`). Concorrência, permissões e reexecução são as do
 [pipeline de módulo](#eventos-labels-e-reexecução): o `recheck` reexecuta o `Verify` (título) ou só o
 `Evidence` (descrição) quando a edição muda o veredito, e uma label `no-evidence` posta depois pede
-*Re-run job* no `Evidence`.
+*Re-run job* no `Evidence`. Já as labels `enhancement` e `no-docs` fazem o `recheck` reexecutar o job
+`Docs` (ver [Ajuda do PR](#ajuda-do-pr-docs)).
 
 ### Inputs
 
@@ -1116,7 +1161,7 @@ preenchido na evidência).
 ### Exemplo: Maria-Cacau-App
 
 O job `pipeline` precisa da união das permissões dos jobs de dentro: `actions: write` é do `Evidence`,
-`contents: read` e `pull-requests: read` são do `Verify`.
+`contents: read` e `pull-requests: read` são do `Verify` e do `Docs` (que lê a wiki).
 
 ```yaml
 # Maria-Cacau-App/.github/workflows/pr.yml
@@ -1171,7 +1216,7 @@ name: recheck
 
 on:
   pull_request:
-    types: [edited]
+    types: [edited, labeled, unlabeled]
 
 permissions: {}
 
@@ -1184,6 +1229,10 @@ jobs:
     secrets:
       notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
 ```
+
+O `pr.yml` do app não muda: o `Docs` usa as permissões que o `pipeline` já tem. O `recheck.yml`
+só roda o `Verify` e o `Evidence` em `edited`, e só o `Docs` em `labeled` e `unlabeled` de `enhancement` e
+`no-docs`; as outras labels não fazem nada.
 
 O `Verify` audita os workflows do app, que hoje não têm auditoria. A política padrão do zizmor só aceita tag
 móvel (`@v2`) para `actions/*` e `Kings-Platform/*`; sem o arquivo abaixo na raiz, as chamadas a
@@ -1709,8 +1758,10 @@ de produção — para esses, a validação acontece via
 
 ## Testes
 
-Os scripts das Composite Actions (`actions/`) têm testes em [bats](https://github.com/bats-core/bats-core)
-na pasta `tests/`, que espelha `actions/`. Cada dependência (`python`, `pip`) é um fake que registra as
+Os scripts shell das Composite Actions (`actions/`) têm testes em [bats](https://github.com/bats-core/bats-core)
+na pasta `tests/`, que espelha `actions/`; o script Python da `docs-check` tem testes `unittest` (só a
+biblioteca padrão) em `tests/docs-check/`, que o job `tests` do `pr.yml` roda com
+`python3 -m unittest discover -s tests/docs-check -v`. Cada dependência (`python`, `pip`) é um fake que registra as
 chamadas: nada é instalado. O job `tests` do `pr.yml` roda tudo com o `shell-unit-test` do KingsActions
 (bats-core `v1.14.0`, bats-support `v0.3.0`, bats-assert `v2.2.4`, bats-file `v0.4.0`). Localmente:
 
@@ -1823,11 +1874,11 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/app-pipeline.yml">app-pipeline</a></td>
-    <td>Pipeline de PR do app PyQt num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, ruff), <code>Tests</code> (compila, importa, smoke e testes no Windows) e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-app">Pipeline de PR do app</a>.</td>
+    <td>Pipeline de PR do app PyQt num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, ruff), <code>Tests</code> (compila, importa, smoke e testes no Windows), <code>Docs</code> (ajuda e site de ajuda, só PR para <code>develop</code>) e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-app">Pipeline de PR do app</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/recheck.yml">recheck</a></td>
-    <td>Ao editar o PR, reexecuta só o <code>Verify</code> (título) ou só o <code>Evidence</code> (descrição) quando o veredito muda, com os valores de evidência da Maria Cacau.</td>
+    <td>Ao editar o PR, reexecuta só o <code>Verify</code> (título) ou só o <code>Evidence</code> (descrição) quando o veredito muda, com os valores de evidência da Maria Cacau. Ao pôr ou tirar a label <code>enhancement</code> ou <code>no-docs</code>, reexecuta o <code>Docs</code>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/evidence-sweep.yml">evidence-sweep</a></td>

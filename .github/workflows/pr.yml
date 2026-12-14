@@ -45,7 +45,7 @@ jobs:
         with:
           min-severity: high
 
-  # Testes Bats dos scripts por trás das Composite Actions em actions/.
+  # Testes Bats e unittest dos scripts por trás das Composite Actions em actions/.
   tests:
     name: Tests
     needs: verify
@@ -62,6 +62,11 @@ jobs:
       - name: Bats
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         uses: Kings-Platform/KingsActions/actions/shell-unit-test@v2
+
+      - name: Python unit tests
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: python3 -m unittest discover -s tests/docs-check -v
+        shell: bash
 
   result:
     name: Result

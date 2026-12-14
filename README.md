@@ -35,7 +35,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 | `.github/workflows/` | Wrappers (`on: workflow_call`) que chamam o workflow de mesmo nome do [KingsActions](https://github.com/Kings-Platform/KingsActions) (`@v2`) com os valores da Maria Cacau. O contrato (inputs, outputs) é o que os repos consumidores usam e não muda |
 | `actions/assets-generate/` | Composite Action que roda o gerador do módulo de assets. Ver [Módulo de assets](#módulo-de-assets) |
 | `actions/docs-check/` | Composite Action da checagem de ajuda do PR do app: regra de labels e build do site. Ver [Pipeline de PR: app](#pipeline-de-pr-app) |
-| `.github/workflows/main.yml`, `pr.yml` | CI do próprio repo. O `pr.yml` é um grafo só, `Verify` (título do PR e auditoria dos workflows) → `Tests` (Bats) → `Result`, e `Result` é o único check a exigir; o `title-recheck.yml` roda `Verify` de novo quando uma edição do título muda o veredito. A cada merge na `main`, o `main.yml` roda `ci` (o `pr.yml`) → `release` (versão pelo título do PR) → `deploy` (move a tag de major) |
+| `.github/workflows/main.yml`, `pr.yml`, `pipeline.yml` | CI do próprio repo. O `pipeline.yml` é um grafo só, `Verify` (título do PR e auditoria dos workflows) → `Tests` (Bats) → `Result`; o `pr.yml` o chama só em PR pronto para review (em draft nada roda) e o único check a exigir é `pipeline / Result`; o `title-recheck.yml` roda `Verify` de novo quando uma edição do título muda o veredito. A cada merge na `main`, o `main.yml` roda `ci` (o `pipeline.yml`) → `release` (versão pelo título do PR) → `deploy` (move a tag de major) |
 | `zizmor.yml` | Política do zizmor: actions do GitHub e do KingsActions por tag, o resto por hash |
 
 As actions próprias são a `assets-generate` e a `docs-check`: as demais Composite Actions e a lógica de build/release
@@ -1767,7 +1767,7 @@ O `main.yml` deste repo usa `secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY` direto: no `
 
 ## Validação
 
-Todo PR roda o [`pr.yml`](.github/workflows/pr.yml): auditoria de segurança dos workflows com
+Todo PR pronto para review roda o [`pr.yml`](.github/workflows/pr.yml), que chama o [`pipeline.yml`](.github/workflows/pipeline.yml): auditoria de segurança dos workflows com
 [zizmor](https://docs.zizmor.sh) (via `workflow-audit`, falha em severidade `high`). Localmente:
 
 ```bash
@@ -1784,9 +1784,9 @@ de produção — para esses, a validação acontece via
 
 Os scripts shell das Composite Actions (`actions/`) têm testes em [bats](https://github.com/bats-core/bats-core)
 na pasta `tests/`, que espelha `actions/`; o script Python da `docs-check` tem testes `unittest` (só a
-biblioteca padrão) em `tests/docs-check/`, que o job `tests` do `pr.yml` roda com
+biblioteca padrão) em `tests/docs-check/`, que o job `tests` do `pipeline.yml` roda com
 `python3 -m unittest discover -s tests/docs-check -v`. Cada dependência (`python`, `pip`) é um fake que registra as
-chamadas: nada é instalado. O job `tests` do `pr.yml` roda tudo com o `shell-unit-test` do KingsActions
+chamadas: nada é instalado. O job `tests` do `pipeline.yml` roda tudo com o `shell-unit-test` do KingsActions
 (bats-core `v1.14.0`, bats-support `v0.3.0`, bats-assert `v2.2.4`, bats-file `v0.4.0`). Localmente:
 
 ```bash

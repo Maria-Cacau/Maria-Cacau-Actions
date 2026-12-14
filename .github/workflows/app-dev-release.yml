@@ -48,6 +48,11 @@ on:
         required: false
         type: string
         default: ''
+      include-package-data:
+        description: "Pacotes cujos arquivos de dados vão no .exe, separados por espaço. Sem o pacote aqui o build passa e o app quebra ao abrir; a v6 usa 'tzdata mc_designsystem'"
+        required: false
+        type: string
+        default: tzdata
     secrets:
       actions-bot-private-key:
         description: Chave privada do GitHub App Kings Actions Bot; sem ela as escritas (push, tag, release, PR) usam o token padrão e esbarram nos rulesets
@@ -74,7 +79,7 @@ jobs:
       plugins: pyqt6
       console-mode: disable
       include-data-dir: '{entry}/assets={entry}/assets'
-      include-package-data: tzdata
+      include-package-data: ${{ inputs.include-package-data }}
       ci: ${{ inputs.ci }}
       skip-ci: ${{ inputs.skip-ci }}
       runs-on: windows-2025

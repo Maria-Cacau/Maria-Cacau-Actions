@@ -1440,7 +1440,7 @@ Scenarios -> Build + Installer -> Regression -> Validate -> Approval -> Result
 
 | Job | O que faz |
 |---|---|
-| `Scenarios` | Só a head `release/X.Y.Z` trabalha (as outras terminam com o `Result` verde de imediato). Espera o check `pipeline / Result` do SHA (limitado; falha dizendo o motivo), lê os cenários **ao vivo** do Notion (sem cópia: base não compartilhada com a integração falha com essa mensagem) e confere o registro |
+| `Scenarios` | Só a head `release/X.Y.Z` (ou `release/X.Y.Z-rótulo`) trabalha (as outras terminam com o `Result` verde de imediato). Espera o check `pipeline / Result` do SHA (limitado; falha dizendo o motivo), lê os cenários **ao vivo** do Notion (sem cópia: base não compartilhada com a integração falha com essa mensagem) e confere o registro |
 | `Build + Installer` | O [`installer-check`](https://github.com/Kings-Platform/KingsActions) do KingsActions: compila, empacota e testa o instalador real (cobre o que seria um job `Installer` separado) e entrega o `.exe` como artefato `installer` |
 | `Regression` | Windows: confere o sha256 do instalador, instala e dirige o app. Grava PNG por passo (sem marcas), um GIF por cenário (anel em cada clique por meio segundo e o passo atual numa barra abaixo) e `installer.json` |
 | `Validate` | Valores esperados × lidos, imagens × referências, diálogos inesperados; gera `results.json` (dados), o relatório (`index.html` com os totais e os cenários sem teste, mais um `<id>.html` autocontido por cenário, com GIF, Dado/Quando/Então, esperado × lido e passos; os modelos ficam em `engine/report-template/`, trocáveis sem mexer no motor) e `SHA256SUMS`; sobe `evidencias-<versão>` e dá o veredito |

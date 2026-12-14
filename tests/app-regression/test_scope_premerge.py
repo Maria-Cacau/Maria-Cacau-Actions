@@ -8,6 +8,7 @@ import scope
 class ScopeTests(unittest.TestCase):
     def test_release_head_does_the_work_and_gives_the_version(self):
         self.assertEqual(scope.decide('release/6.0.0', 'release/'), {'release': True, 'version': '6.0.0'})
+        self.assertEqual(scope.decide('release/6.0.0-test-regression', 'release/'), {'release': True, 'version': '6.0.0-test-regression'})
 
     def test_other_heads_do_not(self):
         for head in ('feat/x', 'develop', 'hotfix/6.0.1', 'releases/6.0.0', ''):

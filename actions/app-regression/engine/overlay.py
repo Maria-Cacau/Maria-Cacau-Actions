@@ -8,9 +8,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 GIF_WIDTH = 960
 RING_SECONDS = 0.5
-RING_RADIUS = 12
+RING_SIZE = 20
 RING_COLOR = (220, 38, 38)
-RING_OPACITY = 0.5
+RING_OPACITY = 0.4
 BAR_HEIGHT = 64
 BAR_COLOR = (24, 24, 28)
 TEXT_COLOR = (255, 255, 255)
@@ -67,11 +67,11 @@ def caption_bar(width: int, text: str) -> Image.Image:
 
 def mark_click(frame: Image.Image, click: tuple[int, int]) -> Image.Image:
     """A small translucent dot, so what was clicked stays readable under it. Drawn 4x and reduced: smooth edge."""
-    side, scale = RING_RADIUS * 2, 4
+    side, scale = RING_SIZE, 4
     mask = Image.new('L', (side * scale, side * scale), 0)
     ImageDraw.Draw(mask).ellipse((0, 0, side * scale - 1, side * scale - 1), fill=round(255 * RING_OPACITY))
     marked = frame.copy()
-    marked.paste(RING_COLOR, (click[0] - RING_RADIUS, click[1] - RING_RADIUS), mask.resize((side, side), Image.LANCZOS))
+    marked.paste(RING_COLOR, (click[0] - side // 2, click[1] - side // 2), mask.resize((side, side), Image.LANCZOS))
     return marked
 
 
@@ -91,8 +91,8 @@ def to_palette(frame: Image.Image, click: tuple[int, int] | None = None) -> Imag
     enlarged copy of it takes part in the choice of the palette."""
     sample = frame
     if click:
-        x, y = click
-        patch = frame.crop((x - RING_RADIUS, y - RING_RADIUS, x + RING_RADIUS, y + RING_RADIUS))
+        x, y = click[0] - RING_SIZE // 2, click[1] - RING_SIZE // 2
+        patch = frame.crop((x, y, x + RING_SIZE, y + RING_SIZE))
         sample = frame.copy()
         sample.paste(patch.resize((frame.width, frame.height // 3), Image.NEAREST), (0, frame.height - frame.height // 3))
     palette = sample.quantize(colors=256, dither=Image.Dither.NONE)

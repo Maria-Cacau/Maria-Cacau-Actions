@@ -23,9 +23,9 @@ class ComposeTests(unittest.TestCase):
     def test_the_mark_is_a_small_translucent_dot_on_the_click_only(self):
         window = Image.fromarray(WHITE)
         with_ring = overlay.compose(window, '', (100, 50))
-        red, green, blue = with_ring.getpixel((100, 50))  # half red over white
-        self.assertTrue(abs(red - 237) <= 2 and abs(green - 146) <= 2 and green == blue, (red, green, blue))
-        self.assertEqual(with_ring.getpixel((100 + overlay.RING_RADIUS + 1, 50)), (255, 255, 255))
+        red, green, blue = with_ring.getpixel((100, 50))  # 40% red over white
+        self.assertTrue(abs(red - 241) <= 2 and abs(green - 168) <= 2 and green == blue, (red, green, blue))
+        self.assertEqual(with_ring.getpixel((100 + overlay.RING_SIZE // 2 + 1, 50)), (255, 255, 255))
         self.assertEqual(red_pixels(overlay.compose(window, '', None)), 0)
 
     def test_the_gif_palette_keeps_the_mark_red_and_the_window_white(self):

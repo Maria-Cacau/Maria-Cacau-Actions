@@ -253,6 +253,7 @@ jobs:
         uses: Kings-Platform/KingsActions/actions/coverage-gate@v2
         with:
           part: enable
+          base-ref: ${{ github.base_ref }}
 
       - name: Smoke tests (skipped while the folder does not exist)
         uses: Kings-Platform/KingsActions/actions/optional-pytest@v2

@@ -1187,6 +1187,7 @@ build, com os valores do app (`windows-2025`, pacote `maria_cacau`). Um CI verme
 | `install` | `.[test]` | Os três | Alvo do `pip install` do CI |
 | `ruff` | `true` | Os três | Roda o `ruff check` no pacote |
 | `import-exclude` | vazio | Os três | Globs de módulos que a checagem de import ignora |
+| `include-package-data` | `tzdata` | Os três | Vale para o build, com ou sem CI: pacotes cujos arquivos de dados vão no `.exe`, separados por espaço. Faltando um, o build passa e o app quebra ao abrir. Com o design system como pacote (v6), use `tzdata mc_designsystem` |
 
 O `ci` começa **desligado** porque nem toda branch do app passa com os padrões: a `main` tem achados do ruff
 (sem configuração de ruff no `pyproject.toml`) e precisa de `ruff: false`; `develop` e épicas passam com os

@@ -50,6 +50,11 @@ on:
         required: false
         type: string
         default: ''
+      include-package-data:
+        description: "Pacotes cujos arquivos de dados vão no .exe, separados por espaço. Sem o pacote aqui o build passa e o app quebra ao abrir; a v6 usa 'tzdata mc_designsystem'"
+        required: false
+        type: string
+        default: tzdata
     secrets:
       actions-bot-private-key:
         description: Chave privada do GitHub App Kings Actions Bot; sem ela as escritas (push, tag, release, PR) usam o token padrão e esbarram nos rulesets
@@ -75,6 +80,7 @@ jobs:
       skip-ci: ${{ inputs.skip-ci }}
       install: ${{ inputs.install }}
       import-exclude: ${{ inputs.import-exclude }}
+      include-package-data: ${{ inputs.include-package-data }}
       ruff: ${{ inputs.ruff }}
     secrets:
       actions-bot-private-key: ${{ secrets.actions-bot-private-key }}

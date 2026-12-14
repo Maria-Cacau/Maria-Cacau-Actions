@@ -84,16 +84,6 @@ on:
         required: false
         type: string
         default: tests
-      coverage-new-code:
-        description: "Cobertura mínima (%) das linhas que o PR adiciona ou altera. Só vale no repositório que configura cobertura (tabela [tool.coverage] no pyproject.toml)"
-        required: false
-        type: string
-        default: '80'
-      coverage-total:
-        description: "Cobertura total mínima (%). Só vale no repositório que configura cobertura (tabela [tool.coverage] no pyproject.toml)"
-        required: false
-        type: string
-        default: '80'
     secrets:
       notion-token:
         description: Token da integração do Notion, somente leitura
@@ -284,8 +274,9 @@ jobs:
         with:
           part: check
           base-ref: ${{ github.base_ref }}
-          min-new-code: ${{ inputs.coverage-new-code }}
-          min-total: ${{ inputs.coverage-total }}
+          # Fixed here, not inputs: a PR of the app must not be able to lower its own limits.
+          min-new-code: '80'
+          min-total: '80'
 
   # The job name `Evidence` is what the sweep and the recheck look for. A push has no description to read.
   evidence:

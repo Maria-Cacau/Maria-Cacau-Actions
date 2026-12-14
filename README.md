@@ -1122,13 +1122,13 @@ O PR de fork não é reexecutado: o token dele não reexecuta jobs.
 O `Tests` mede a cobertura enquanto roda os mesmos testes de antes (os testes rodam **uma vez**) e, no fim, uma trava
 confere dois números, os dois bloqueantes desde o início: **80% das linhas que o PR adiciona ou altera** e **80% no
 total**. Quem trava é a action [`coverage-gate`](https://github.com/Kings-Platform/KingsActions#example-coverage-gate)
-do KingsActions; os limites são os inputs `coverage-new-code` e `coverage-total` deste workflow.
+do KingsActions; os limites ficam fixos no `app-pipeline.yml`, e não são inputs: um PR do app não pode baixar o próprio limite, nem pelo `pr.yml` nem pelo `pyproject.toml` (o `fail_under` do coverage e uma tabela `[tool.diff_cover]` nunca são lidos).
 
 - **Opt-in pelo repositório.** O passo `Coverage on` liga o `pytest-cov` só se o repositório configura cobertura (tabela
   `[tool.coverage]` no `pyproject.toml`, ou `.coveragerc`). Sem ela, os dois passos pulam com um aviso e nada muda. É por
   isso que a `main` do app (v5), sem essa configuração, não é afetada, e a `develop` (v6), com ela, é.
-- **O que medir e omitir** fica no `pyproject.toml` do app (`source`, `omit`, `branch`, `relative_files = true`: os testes
-  rodam no Windows e o relatório é lido no mesmo job, mas os caminhos precisam ser relativos para casar com o diff).
+- **O que medir e omitir** fica no `pyproject.toml` do app (`source`, `omit`, `relative_files = true`, para os caminhos casarem
+  com o diff). O resumo do job lista o que está omitido, então um `omit` ampliado aparece no review.
 - **Linhas novas** são `git diff origin/<base>...HEAD`: o diff contra o ancestral comum com a base do PR. Um PR cuja branch
   está atrás da base não responde pelas linhas dos outros, e um PR sem código medido alterado (docs, CI) passa.
 - **Saída:** o resumo do job traz os dois números e as linhas novas sem teste, e, quando reprova, as linhas são anotadas no
@@ -1174,7 +1174,6 @@ dispara **uma** execução, não uma por label (o `pre-merge` de hoje também es
 | `import-exclude` | vazio | Globs de módulos que a checagem de import ignora, um por linha |
 | `smoke-tests`, `smoke-timeout` | `tests/smoke`, `300` | Pasta dos smoke tests (pulada se não existir) e segundos até serem mortos |
 | `tests` | `tests` | Pasta dos testes unitários, sem o smoke (pulada se não existir) |
-| `coverage-new-code`, `coverage-total` | `80`, `80` | Cobertura mínima (%) das linhas que o PR adiciona ou altera e da total. Só valem no repositório que configura cobertura (ver [Trava de cobertura](#trava-de-cobertura)) |
 
 Secrets: `notion-token` (obrigatório, leitura) e `notion-sync-token` (opcional; sem ele o PR não é
 preenchido na evidência).

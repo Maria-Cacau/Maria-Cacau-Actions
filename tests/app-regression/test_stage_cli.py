@@ -60,6 +60,11 @@ class StageTests(unittest.TestCase):
         self.assertEqual(len(coverage['missing']), len(SCENARIOS) - 3)
         self.assertEqual(json.loads(pathlib.Path('scenarios/scenarios.json').read_text())['source'], 'notion-api')
 
+    def test_only_keeps_the_listed_covered_scenarios(self):
+        self.assertEqual(stage.job(self.env(ONLY='MCBDD-2, MCBDD-3'), lambda: GREEN, notion_call), 0)
+        coverage = json.loads(pathlib.Path('scenarios/coverage.json').read_text())
+        self.assertEqual([c['id'] for c in coverage['covered']], ['MCBDD-2', 'MCBDD-3'])
+
     def test_uncovered_scenarios_fail_when_allow_missing_is_false(self):
         self.assertEqual(stage.job(self.env(ALLOW_MISSING='false'), lambda: GREEN, notion_call), 1)
 

@@ -81,6 +81,10 @@ inputs:
     description: Scenario ids to accept, separated by spaces or commas; empty = every scenario of the run (accept)
     required: false
     default: ''
+  only:
+    description: Scenario ids to run, separated by spaces or commas; empty = every covered scenario (scenarios). For runs while tests are written
+    required: false
+    default: ''
   needs:
     description: "The `needs` context as JSON (result)"
     required: false
@@ -132,3 +136,4 @@ runs:
         NEEDS: ${{ inputs.needs }}
         RUN_DIR: ${{ inputs.run-dir }}
         IDS: ${{ inputs.ids }}
+        ONLY: ${{ inputs.only }}

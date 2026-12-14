@@ -1111,7 +1111,7 @@ em passos anteriores.
 [`recheck`](.github/workflows/recheck.yml) escuta `labeled` e `unlabeled` de `enhancement` e `no-docs`,
 espera a execução terminar, relê as labels e a wiki e reexecuta só o job `Docs` (e o `Result`) quando o
 veredito da regra de labels mudou, sem commit novo. O consumidor precisa de `types: [edited, labeled,
-unlabeled]` e `contents: read` no `recheck.yml` (ver o exemplo abaixo), e da label `no-docs` criada no repo.
+unlabeled]` no `recheck.yml` (ver o exemplo abaixo), e da label `no-docs` criada no repo.
 O PR de fork não é reexecutado: o token dele não reexecuta jobs.
 
 ### PRs de release e de sync
@@ -1221,7 +1221,6 @@ jobs:
   recheck:
     permissions:
       actions: write
-      contents: read
       pull-requests: read
     uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/recheck.yml@v2
     secrets:

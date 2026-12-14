@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Evidências de regressão</title>
+<style>
+body{font:15px/1.45 system-ui,sans-serif;max-width:1280px;margin:auto;padding:16px;color:#222}
+h1{margin-bottom:4px}.ok{color:#1a7f37}.bad{color:#c00}
+.badge{font-weight:700;padding:2px 10px;border-radius:12px;color:#fff}.badge.ok{background:#1a7f37;color:#fff}.badge.bad{background:#c00;color:#fff}
+table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}small{color:#555}code{word-break:break-all}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script id="results" type="application/json">__RESULTS__</script>
+<script>
+const data = JSON.parse(document.getElementById('results').textContent);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const badge = ok => `<span class="badge ${ok ? 'ok' : 'bad'}">${ok ? 'APROVADO' : 'REPROVADO'}</span>`;
+const seconds = s => (s ?? 0).toLocaleString('pt-BR', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' s';
+
+const passed = data.results.filter(r => r.ok).length;
+const failed = data.results.length - passed;
+const installer = data.installer
+  ? `<p>Instalador testado: <code>${esc(data.installer.file)}</code> · sha256 <code>${esc(data.installer.sha256)}</code> · artefato <code>${esc(data.installer.artifact)}</code> do run ${esc(data.installer.run_id)}</p>`
+  : '<p class="bad">Sem registro do instalador.</p>';
+const rule = data.allow_missing ? 'permitido por allow-missing' : 'reprova (allow-missing = false)';
+const missing = data.missing.map(m => `<li>${esc(m.id)} — ${esc(m.title)}</li>`).join('') || '<li>nenhum</li>';
+const problems = data.problems.map(p => `<li class="bad">${esc(p.id)} — ${esc(p.title)}: ${esc(p.why)}</li>`).join('');
+const rows = data.results.map(r => `<tr><td><a href="${esc(r.id)}.html">${esc(r.id)}</a></td><td>${esc(r.title)}</td><td>${badge(r.ok)}</td>
+  <td>${r.steps.length}</td><td>${seconds(r.seconds)}</td><td>${r.problems.length}</td></tr>`).join('');
+const total = data.results.reduce((sum, r) => sum + (r.seconds ?? 0), 0);
+document.getElementById('app').innerHTML = `<h1>Evidências de regressão — app v${esc(data.version)}</h1>
+  <p>Commit ${esc(String(data.commit).slice(0, 10) || '?')} · run ${esc(data.run_id || 'local')} · gerado em ${esc(data.generated)} · cenários lidos de: ${esc(data.source)}</p>${installer}
+  <h2>Totais</h2><p>${data.results.length} cenários validados · <b class="ok">${passed} aprovados</b> · <b class="bad">${failed} reprovados</b> · ${data.missing.length} essenciais sem teste (${rule}) · ${seconds(total)} de execução</p>
+  <table><tr><th>ID</th><th>Cenário</th><th>Resultado</th><th>Passos</th><th>Duração</th><th>Problemas</th></tr>${rows}</table>
+  <h2>Essenciais sem teste (não cobertos): ${data.missing.length}</h2><ul>${missing}</ul>
+  ${problems ? `<h2>Cenários com problema no registro</h2><ul>${problems}</ul>` : ''}`;
+</script>
+</body>
+</html>

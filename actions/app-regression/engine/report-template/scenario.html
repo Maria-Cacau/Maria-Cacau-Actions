@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Evidência do cenário</title>
+<style>
+body{font:15px/1.45 system-ui,sans-serif;max-width:1280px;margin:auto;padding:16px;color:#222}
+h1{margin-bottom:4px}.ok{color:#1a7f37}.bad{color:#c00}
+.badge{font-weight:700;padding:2px 10px;border-radius:12px;color:#fff}.badge.ok{background:#1a7f37;color:#fff}.badge.bad{background:#c00;color:#fff}
+img{max-width:100%;border:1px solid #bbb}.row{display:flex;gap:10px}figure{margin:0;flex:1}figcaption{font-size:13px;color:#555}
+section{border-left:6px solid #1a7f37;padding-left:10px;margin:18px 0}section.fail{border-color:#c00}
+table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}small{color:#555}
+.gherkin p{margin:2px 0}.kw{font-weight:700;color:#06c}code{word-break:break-all}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script id="results" type="application/json">__RESULTS__</script>
+<script id="assets" type="application/json">__ASSETS__</script>
+<script>
+const data = JSON.parse(document.getElementById('results').textContent);
+const assets = JSON.parse(document.getElementById('assets').textContent);
+const r = data.results[0];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const badge = ok => `<span class="badge ${ok ? 'ok' : 'bad'}">${ok ? 'APROVADO' : 'REPROVADO'}</span>`;
+const seconds = s => (s ?? 0).toLocaleString('pt-BR', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' s';
+const show = v => v === true ? 'Sim' : v === false ? 'Não' : v === null || v === undefined ? '—' : esc(v);
+const picture = (file, name) => assets[file] ? `<figure><img src="${assets[file]}" alt="${esc(name)}"><figcaption>${esc(name)}</figcaption></figure>` : '';
+
+function stepHtml(step) {
+  const image = step.image;
+  const figures = [picture(step.shot, 'Imagem atual')];
+  if (!image.identical && image.changed !== -1) {
+    figures.push(picture('ref-' + step.shot, 'Referência'), picture('diff-' + step.shot, 'Diferença (vermelho = mudou, azul = mascarado)'));
+  }
+  const reads = step.reads.map(x => `${esc(x.label)} = ${show(x.value)}`).join(', ') || 'nada lido neste passo';
+  const detail = image.identical ? 'idêntica à referência' : image.changed >= 0 ? `${image.changed} px diferentes, pior bloco ${image.tile}` : 'sem referência';
+  const problems = step.problems.map(p => `<li class="bad">${esc(p)}</li>`).join('');
+  return `<section class="${step.ok ? '' : 'fail'}"><h3>Passo ${step.n}: ${esc(step.keyword)} ${esc(step.text)} ${badge(step.ok)}</h3>
+    <p><small>Lido pela UI Automation: ${reads}<br>Imagem: ${detail} · ${seconds(step.seconds)}</small></p><ul>${problems}</ul><div class="row">${figures.join('')}</div></section>`;
+}
+
+const gherkin = (r.text || '').split('\n').map(line => {
+  const [word, ...rest] = line.split(' ');
+  return `<p><span class="kw">${esc(word)}</span> ${esc(rest.join(' '))}</p>`;
+}).join('');
+const expectations = r.expectations.map(e => `<tr><td>${esc(e.label)}</td><td>${show(e.value)}</td><td>${show(e.read)}</td>
+  <td class="${e.status === 'ok' ? 'ok' : 'bad'}">${e.status === 'ok' ? 'confere' : esc(e.status)}</td></tr>`).join('');
+const problems = r.problems.map(p => `<li class="bad">${esc(p)}</li>`).join('');
+const gif = assets['run.gif'] ? `<img src="${assets['run.gif']}" alt="Gravação da janela do app">` : '<p class="bad">Sem GIF.</p>';
+document.title = `${r.id} — ${r.title}`;
+document.getElementById('app').innerHTML = `<p><a href="index.html">← índice</a></p><h1>${esc(r.id)} — ${esc(r.title)}</h1>
+  <p>${badge(r.ok)} · app v${esc(data.version)} · teste <code>${esc(r.test)}</code> · ${seconds(r.seconds)} · ${esc(r.session || '')}</p>${gif}
+  <h2>Cenário</h2><div class="gherkin">${gherkin}</div>
+  <h2>Valores esperados × lidos</h2><table><tr><th>valor</th><th>esperado</th><th>lido</th><th>resultado</th></tr>${expectations}</table>
+  ${problems ? `<h2>Problemas</h2><ul>${problems}</ul>` : ''}<h2>Passos</h2>${r.steps.map(stepHtml).join('')}`;
+</script>
+</body>
+</html>

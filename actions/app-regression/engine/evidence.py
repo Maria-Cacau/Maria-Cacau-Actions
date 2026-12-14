@@ -1,11 +1,11 @@
 """The files around results.json: the checksum list, the job summary table and the human report."""
 
+import base64
 import hashlib
 import json
 import pathlib
 
-TEMPLATE = pathlib.Path(__file__).resolve().parent / 'report-template' / 'report.html'
-PLACEHOLDER = '__RESULTS__'
+TEMPLATES = pathlib.Path(__file__).resolve().parent / 'report-template'
 
 
 def sums(root: pathlib.Path) -> int:
@@ -32,13 +32,39 @@ def summary(results: dict) -> str:
     return '\n'.join(rows)
 
 
-def report(root: pathlib.Path, template: pathlib.Path = TEMPLATE) -> pathlib.Path:
-    """report.html = the template with results.json placed in it. The template holds the whole look and does all the
-    rendering, so replacing it changes the report without touching the engine."""
-    data = json.dumps(json.loads((root / 'results.json').read_text(encoding='utf-8')), ensure_ascii=False).replace('</', '<\\/')
+def data_uri(path: pathlib.Path) -> str:
+    kind = {'.png': 'image/png', '.gif': 'image/gif'}[path.suffix]
+    return f'data:{kind};base64,{base64.b64encode(path.read_bytes()).decode("ascii")}'
+
+
+def script_json(value) -> str:
+    """JSON that can sit inside a <script> tag: the data cannot close it."""
+    return json.dumps(value, ensure_ascii=False).replace('</', '<\\/')
+
+
+def fill(template: pathlib.Path, **parts: str) -> str:
     page = template.read_text(encoding='utf-8')
-    if PLACEHOLDER not in page:
-        raise ValueError(f'the report template {template} has no {PLACEHOLDER} placeholder')
-    out = root / 'report.html'
-    out.write_text(page.replace(PLACEHOLDER, data), encoding='utf-8')
+    for key, text in parts.items():
+        placeholder = f'__{key.upper()}__'
+        if placeholder not in page:
+            raise ValueError(f'the report template {template} has no {placeholder} placeholder')
+        page = page.replace(placeholder, text)
+    return page
+
+
+def report(root: pathlib.Path, templates: pathlib.Path = TEMPLATES) -> pathlib.Path:
+    """The human report: index.html (totals, the scenarios, what is uncovered) and one self-contained
+    <id>.html per scenario (GIF, scenario text, expected x read, steps; images embedded, so a double click opens it).
+    The templates hold the whole look and do all the rendering from results.json, so replacing them changes the
+    report without touching the engine. The index gets results.json; a scenario page gets the same JSON reduced to
+    its scenario, and the images of that scenario by file name."""
+    results = json.loads((root / 'results.json').read_text(encoding='utf-8'))
+    for result in results['results']:
+        folder = root / result['id']
+        names = ['run.gif'] + [prefix + step['shot'] for step in result['steps'] for prefix in ('', 'ref-', 'diff-')]
+        assets = {name: data_uri(folder / name) for name in names if (folder / name).is_file()}
+        page = fill(templates / 'scenario.html', results=script_json({**results, 'results': [result]}), assets=script_json(assets))
+        (root / f'{result["id"]}.html').write_text(page, encoding='utf-8')
+    out = root / 'index.html'
+    out.write_text(fill(templates / 'index.html', results=script_json(results)), encoding='utf-8')
     return out

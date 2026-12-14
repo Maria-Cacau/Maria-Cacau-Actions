@@ -168,7 +168,7 @@ class RunWithFakeAppTests(unittest.TestCase):
             evidence.report(ev)
             evidence.sums(ev)
             self.assertEqual(summary['installer']['sha256'], 'ab' * 32)
-            self.assertTrue((ev / 'installer.json').is_file() and (ev / 'report.html').is_file())
+            self.assertTrue((ev / 'installer.json').is_file() and (ev / 'index.html').is_file() and (ev / 'MCBDD-1.html').is_file() and (ev / 'MCBDD-2.html').is_file())
             self.assertTrue(verdict.verdict(verdict.read_results(ev))[0])
             self.assertIn('installer.json', (ev / 'SHA256SUMS').read_text())
 

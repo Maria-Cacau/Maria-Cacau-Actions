@@ -1435,15 +1435,15 @@ com os testes em `tests/app-regression/`. O repo do app só traz o que é dele (
 referências) em `tests/regression/`.
 
 ```
-Scenarios -> Build -> Regression -> Validate -> Approval -> Result
+Scenarios -> Build + Installer -> Regression -> Validate -> Approval -> Result
 ```
 
 | Job | O que faz |
 |---|---|
 | `Scenarios` | Só a head `release/X.Y.Z` trabalha (as outras terminam com o `Result` verde de imediato). Espera o check `pipeline / Result` do SHA (limitado; falha dizendo o motivo), lê os cenários **ao vivo** do Notion (sem cópia: base não compartilhada com a integração falha com essa mensagem) e confere o registro |
-| `Build` | O [`installer-check`](https://github.com/Kings-Platform/KingsActions) do KingsActions: compila, empacota e testa o instalador real (cobre o que seria um job `Installer` separado) e entrega o `.exe` como artefato `installer` |
+| `Build + Installer` | O [`installer-check`](https://github.com/Kings-Platform/KingsActions) do KingsActions: compila, empacota e testa o instalador real (cobre o que seria um job `Installer` separado) e entrega o `.exe` como artefato `installer` |
 | `Regression` | Windows: confere o sha256 do instalador, instala e dirige o app. Grava PNG por passo (sem marcas), um GIF por cenário (anel em cada clique por meio segundo e o passo atual numa barra abaixo) e `installer.json` |
-| `Validate` | Valores esperados × lidos, imagens × referências, diálogos inesperados; gera `results.json` (dados), `report.html` (modelo em `engine/report-template/`, trocável sem mexer no motor) e `SHA256SUMS`; sobe `evidencias-<versão>` e dá o veredito |
+| `Validate` | Valores esperados × lidos, imagens × referências, diálogos inesperados; gera `results.json` (dados), o relatório (`index.html` com os totais e os cenários sem teste, mais um `<id>.html` autocontido por cenário, com GIF, Dado/Quando/Então, esperado × lido e passos; os modelos ficam em `engine/report-template/`, trocáveis sem mexer no motor) e `SHA256SUMS`; sobe `evidencias-<versão>` e dá o veredito |
 | `Approval` | Environment `release-evidence` do repo chamador; só roda se o `Validate` passou. Nada no código aprova: quem aprova é uma pessoa do environment |
 | `Result` | O único check a exigir: verde se não é release ou se tudo passou |
 
@@ -1510,12 +1510,12 @@ valor prometido que nenhum passo lê reprova. Os cliques usam `app.click(id)` (�
 app: o motor chama a função de `STATES`. O app reabre quando o cenário pede `launch`, quando o anterior falhou ou
 declarou `changes_settings=True`, ou quando o reset falha.
 
-**Evidência:** o artefato `evidencias-<versão>` traz `report.html`, `results.json`, os GIFs, as imagens, `installer.json`
+**Evidência:** o artefato `evidencias-<versão>` traz `index.html` e os `<id>.html` (abrem com duplo clique, imagens e GIF embutidos), `results.json`, os GIFs, as imagens, `installer.json`
 (arquivo, versão, sha256, artefato e run do instalador testado) e `SHA256SUMS`, para a `main` publicar exatamente aquele arquivo.
 
 ### Contrato que o `installer-check` precisa cumprir
 
-O `Build` usa o `installer-check` como está hoje mais o que ele ainda não expõe (sem isso o job `Build` não roda):
+O `Build` usa o `installer-check` como está hoje mais o que ele ainda não expõe (sem isso o job `Build + Installer` não roda):
 
 | | Nome | O que é |
 |---|---|---|

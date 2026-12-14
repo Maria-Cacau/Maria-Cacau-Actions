@@ -1,10 +1,10 @@
 name: app-regression
 
 # The regression of a release pull request, as one graph:
-#   Scenarios -> Build -> Regression -> Validate -> Approval -> Result
+#   Scenarios -> Build + Installer -> Regression -> Validate -> Approval -> Result
 # Scenarios decides the scope (only a release/* head does the work), waits for the pre-merge and reads the
-# scenarios live from Notion. Build is installer-check: it builds, packages and tests the real installer and
-# hands the file over as an artifact (that run also covers what a separate Installer job would check).
+# scenarios live from Notion. Build + Installer is installer-check: it builds, packages and tests the real installer
+# in one job and hands the file over as an artifact.
 # Regression installs that file and drives the app; Validate judges the evidence; Approval is the environment
 # a person approves after reading the report; Result is the one job to require and is green at once when the
 # pull request is not a release.
@@ -113,8 +113,9 @@ jobs:
   # installer-check must hand the installer over (see the README of this repository for the contract):
   # an `installer-artifact` input that uploads the .exe under that name, and the outputs `installer-sha256`
   # and `installer-name` of that file.
+  # One job builds and tests the installer, so one card carries both names.
   build:
-    name: Build
+    name: Build + Installer
     needs: scenarios
     if: ${{ needs.scenarios.outputs.release == 'true' }}
     permissions:

@@ -3,7 +3,7 @@
   scenarios   Scenarios job: scope, pre-merge wait, Notion read, registry check
   resolution  sets the display size (Windows)
   run         Regression job: installs and drives the app (Windows)
-  validate    Validate job, part 1: results.json, report.html, SHA256SUMS, job summary
+  validate    Validate job, part 1: results.json, index.html and one page per scenario, SHA256SUMS, job summary
   verdict     Validate job, part 2: red when the evidence is not good
   result      Result job
   accept      python cli.py accept <run dir> <references dir> [ids...]"""

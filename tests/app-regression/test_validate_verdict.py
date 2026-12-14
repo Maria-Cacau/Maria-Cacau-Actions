@@ -153,27 +153,49 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(sorted(line.split('  ')[1] for line in (root / 'SHA256SUMS').read_text().splitlines()), ['a.txt', 'sub/b.txt'])
             self.assertEqual(evidence.sums(root), 2)
 
-    def test_report_puts_the_data_in_the_template_and_lists_what_is_uncovered(self):
+    def evidence_dir(self, root, **data):
+        folder = root / 'A'
+        folder.mkdir()
+        Image.fromarray(np.full((4, 6, 3), 200, np.uint8)).save(folder / '01.png')
+        Image.fromarray(np.full((4, 6, 3), 90, np.uint8)).save(folder / 'run.gif')
+        step = {'n': 1, 'keyword': 'Dado', 'text': 'a', 'shot': '01.png', 'reads': [], 'image': {'identical': True, 'changed': 0, 'tile': 0}, 'ok': True, 'problems': [], 'seconds': 1}
+        base = results()
+        base['results'][0].update(steps=[step], expectations=[], text='Dado a', test='t', seconds=2, has_gif=True)
+        (root / 'results.json').write_text(json.dumps({**base, 'version': '6.0.0', 'source': 'notion-api', 'generated': 't', 'commit': 'abc', **data}))
+
+    def test_report_is_an_index_plus_one_self_contained_page_per_scenario(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            data = {**results(), 'version': '6.0.0', 'missing': [{'id': 'MCBDD-9', 'title': 'x</script>'}], 'source': 'notion-api', 'generated': 't'}
-            (root / 'results.json').write_text(json.dumps(data))
-            page = evidence.report(root).read_text(encoding='utf-8')
+            self.evidence_dir(root, missing=[{'id': 'MCBDD-9', 'title': 'x</script>'}])
+            index = evidence.report(root)
+            page = index.read_text(encoding='utf-8')
+            self.assertEqual(index.name, 'index.html')
             self.assertIn('MCBDD-9', page)
             self.assertNotIn('x</script>', page)  # the data cannot close the script tag
-            self.assertNotIn(evidence.PLACEHOLDER, page)
             self.assertIn('Essenciais sem teste', page)
+            self.assertIn('${esc(r.id)}.html', page)  # the index links each scenario page
+            scenario = (root / 'A.html').read_text(encoding='utf-8')
+            self.assertIn('data:image/gif;base64,', scenario)
+            self.assertIn('data:image/png;base64,', scenario)
+            self.assertNotIn('src="01.png"', scenario)
+            self.assertFalse((root / 'report.html').exists())
+            for placeholder in ('__RESULTS__', '__ASSETS__'):
+                self.assertNotIn(placeholder, scenario + page)
 
-    def test_a_replacement_template_changes_the_look_without_the_engine(self):
+    def test_replacement_templates_change_the_look_without_the_engine(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            (root / 'results.json').write_text(json.dumps(results()))
-            template = root / 'other.html'
-            template.write_text('<p>other look</p><script>__RESULTS__</script>')
-            self.assertIn('other look', evidence.report(root, template).read_text())
-            template.write_text('no placeholder')
+            self.evidence_dir(root)
+            templates = root / 'other'
+            templates.mkdir()
+            (templates / 'index.html').write_text('<p>other index</p><script>__RESULTS__</script>')
+            (templates / 'scenario.html').write_text('<p>other scenario</p><script>__RESULTS__ __ASSETS__</script>')
+            evidence.report(root, templates)
+            self.assertIn('other index', (root / 'index.html').read_text())
+            self.assertIn('other scenario', (root / 'A.html').read_text())
+            (templates / 'scenario.html').write_text('no placeholder')
             with self.assertRaises(ValueError):
-                evidence.report(root, template)
+                evidence.report(root, templates)
 
     def test_summary_lists_uncovered_scenarios_and_the_installer_hash(self):
         text = evidence.summary({**results(missing=[{'id': 'B', 'title': 'bee'}]), 'source': 'notion-api'})

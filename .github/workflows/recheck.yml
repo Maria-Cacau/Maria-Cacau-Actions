@@ -2,7 +2,7 @@ name: recheck
 
 # Re-runs the pipeline's `Verify` when a title edit changes its verdict, its `Evidence` job when
 # a description edit changes the evidence verdict and its `Docs` job when adding or removing the
-# `enhancement` or `no-docs` label changes the docs verdict; the checks are not repeated. Never a required
+# `enhancement` or `no-docs` label; the checks are not repeated. Never a required
 # check. The evidence values are the ones of evidence.yml and must match it.
 
 on:
@@ -45,21 +45,20 @@ jobs:
     secrets:
       notion-token: ${{ secrets.notion-token }}
 
-  # The label rule of `Docs` reads the labels live, so a label set after the run needs this to count.
+  # The label rule of `Docs` reads the labels live, so a label set after the run needs the job to run again.
   docs:
     name: Recheck docs
     if: ${{ (github.event.action == 'labeled' || github.event.action == 'unlabeled') && (github.event.label.name == 'enhancement' || github.event.label.name == 'no-docs') }}
-    # A newer label edit replaces the one still waiting: the newest reads the live labels anyway.
+    # A newer label edit replaces the one still waiting: the job reads the live labels anyway.
     concurrency:
       group: docs-recheck-${{ github.workflow }}-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
     permissions:
       actions: write
-      pull-requests: read
     steps:
-      - name: Recheck the docs
-        uses: Maria-Cacau/Maria-Cacau-Actions/actions/docs-check@v2
+      - name: Re-run the docs job
+        uses: Kings-Platform/KingsActions/actions/job-rerun@v2
         with:
-          part: recheck
           workflow: ${{ inputs.workflow }}
+          job: Docs

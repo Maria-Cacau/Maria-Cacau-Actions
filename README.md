@@ -33,7 +33,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 |---|---|
 | `.github/workflows/` | Wrappers (`on: workflow_call`) que chamam o workflow de mesmo nome do [KingsActions](https://github.com/Kings-Platform/KingsActions) (`@v2`) com os valores da Maria Cacau. O contrato (inputs, outputs) é o que os repos consumidores usam e não muda |
 | `actions/assets-generate/` | Composite Action que roda o gerador do módulo de assets. Ver [Módulo de assets](#módulo-de-assets) |
-| `actions/docs-check/` | Composite Action da checagem de ajuda do PR do app: regra de labels, build do site e reexecução. Ver [Pipeline de PR: app](#pipeline-de-pr-app) |
+| `actions/docs-check/` | Composite Action da checagem de ajuda do PR do app: regra de labels e build do site. Ver [Pipeline de PR: app](#pipeline-de-pr-app) |
 | `.github/workflows/main.yml`, `pr.yml` | CI do próprio repo. O `pr.yml` é um grafo só, `Verify` (título do PR e auditoria dos workflows) → `Tests` (Bats) → `Result`, e `Result` é o único check a exigir; o `title-recheck.yml` roda `Verify` de novo quando uma edição do título muda o veredito. A cada merge na `main`, o `main.yml` roda `ci` (o `pr.yml`) → `release` (versão pelo título do PR) → `deploy` (move a tag de major) |
 | `zizmor.yml` | Política do zizmor: actions do GitHub e do KingsActions por tag, o resto por hash |
 
@@ -1109,8 +1109,10 @@ em passos anteriores.
 
 **Reexecução.** Uma label posta depois da execução não dispara o pipeline. O job `docs` do
 [`recheck`](.github/workflows/recheck.yml) escuta `labeled` e `unlabeled` de `enhancement` e `no-docs`,
-espera a execução terminar, relê as labels e a wiki e reexecuta só o job `Docs` (e o `Result`) quando o
-veredito da regra de labels mudou, sem commit novo. O consumidor precisa de `types: [edited, labeled,
+espera a execução terminar e reexecuta o job `Docs` (e o `Result`) com a action
+[`job-rerun`](https://github.com/Kings-Platform/KingsActions#example-re-run-one-job) do KingsActions, sem
+commit novo. Não calcula veredito: a regra relê as labels ao rodar de novo, então toda troca dessas duas
+labels reexecuta o job, mesmo quando o resultado seria o mesmo. O consumidor precisa de `types: [edited, labeled,
 unlabeled]` no `recheck.yml` (ver o exemplo abaixo), e da label `no-docs` criada no repo.
 O PR de fork não é reexecutado: o token dele não reexecuta jobs.
 
@@ -1131,7 +1133,7 @@ dispara **uma** execução, não uma por label (o `pre-merge` de hoje também es
 `edited` e `converted_to_draft`). Concorrência, permissões e reexecução são as do
 [pipeline de módulo](#eventos-labels-e-reexecução): o `recheck` reexecuta o `Verify` (título) ou só o
 `Evidence` (descrição) quando a edição muda o veredito, e uma label `no-evidence` posta depois pede
-*Re-run job* no `Evidence`. Já as labels `enhancement` e `no-docs` são reavaliadas pelo `recheck` no job
+*Re-run job* no `Evidence`. Já as labels `enhancement` e `no-docs` fazem o `recheck` reexecutar o job
 `Docs` (ver [Ajuda do PR](#ajuda-do-pr-docs)).
 
 ### Inputs
@@ -1791,7 +1793,7 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/recheck.yml">recheck</a></td>
-    <td>Ao editar o PR, reexecuta só o <code>Verify</code> (título) ou só o <code>Evidence</code> (descrição) quando o veredito muda, com os valores de evidência da Maria Cacau. Ao pôr ou tirar a label <code>enhancement</code> ou <code>no-docs</code>, reexecuta só o <code>Docs</code> quando o veredito muda.</td>
+    <td>Ao editar o PR, reexecuta só o <code>Verify</code> (título) ou só o <code>Evidence</code> (descrição) quando o veredito muda, com os valores de evidência da Maria Cacau. Ao pôr ou tirar a label <code>enhancement</code> ou <code>no-docs</code>, reexecuta o <code>Docs</code>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/evidence-sweep.yml">evidence-sweep</a></td>

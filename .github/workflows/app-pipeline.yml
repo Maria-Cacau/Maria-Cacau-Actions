@@ -258,7 +258,6 @@ jobs:
         if: ${{ !cancelled() }}
         uses: Kings-Platform/KingsActions/actions/wiki-checkout@v2
 
-      # The step name is read by the recheck to tell the verdict of the rule from a failed site build.
       - name: Docs label rule
         if: ${{ !cancelled() }}
         uses: Maria-Cacau/Maria-Cacau-Actions/actions/docs-check@v2

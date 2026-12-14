@@ -772,7 +772,7 @@ pessoa que o dispara. O padrão está no
 
 ```mermaid
 flowchart LR
-  V[Verify] --> T[Tests] --> R[Result]
+  V[Verify] --> L[Lint] --> T[Tests] --> R[Result]
   V --> S[Snapshot] --> R
   V --> D["Site (opcional)"] --> R
   V --> E[Evidence] --> R
@@ -780,7 +780,7 @@ flowchart LR
 
 | Workflow | Para quê |
 |---|---|
-| [`module-pipeline`](.github/workflows/module-pipeline.yml) | Módulo Python: `Verify`, `Tests`, `Snapshot`, `Site` (opcional), `Evidence` e `Result` |
+| [`module-pipeline`](.github/workflows/module-pipeline.yml) | Módulo Python: `Verify`, `Lint`, `Tests`, `Snapshot`, `Site` (opcional), `Evidence` e `Result` |
 | [`module-site-publish`](.github/workflows/module-site-publish.yml) | Publica o site de documentação do módulo no GitHub Pages, depois da release |
 
 O `recheck`, o `evidence-sweep` e o `evidence` são os mesmos do [pipeline de docs e assets](#pipeline-de-pr-docs-e-assets).
@@ -789,19 +789,20 @@ O `recheck`, o `evidence-sweep` e o `evidence` são os mesmos do [pipeline de do
 
 | Job | Faz | Roda |
 |---|---|---|
-| `Verify` | Título do PR (só com `pr-title: true`), dependência de pré-release no `pyproject.toml` (PR para `main` ou `release/*`), auditoria dos workflows (zizmor, falha em `high`) e `ruff check` + `ruff format --check`. O ruff só lê o código e o `pyproject.toml`: instala a ferramenta, não o projeto. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título e dependência só em PR |
-| `Tests` | Em cada perna da matriz (`os` × `python-versions`): compila, roda os testes (`qt` opcional) e, só na primeira perna, builda o pacote sem publicar. É o que o `module-ci` rodava, menos o ruff | Depois do `Verify` |
+| `Verify` | Título do PR (só com `pr-title: true`), dependência de pré-release no `pyproject.toml` (PR para `main` ou `release/*`), auditoria dos workflows (zizmor, falha em `high`). Só as regras do PR: o código é do `Lint`. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título e dependência só em PR |
+| `Lint` | No `ubuntu-latest`: `ruff check .`, `ruff format --check .` e, se o repositório tem `pylintrc.toml` na raiz, `pylint --rcfile pylintrc.toml --recursive=y <pylint-target>`. Todos bloqueiam e todos sempre rodam, então uma execução lista os problemas de ambas as ferramentas. Sem o `pylintrc.toml` o pylint é pulado, com um aviso (o módulo ainda não adotou). As duas só leem o código: instala a ferramenta, não o projeto | Depois do `Verify`; roda também em rascunho |
+| `Tests` | Em cada perna da matriz (`os` × `python-versions`): compila, roda os testes (`qt` opcional) e, só na primeira perna, builda o pacote sem publicar. É o que o `module-ci` rodava, menos o ruff | Depois do `Lint`: um `Lint` vermelho não gasta o runner dos testes |
 | `Snapshot` | O wrapper [`ui-snapshot`](#testes-de-ui-snapshots) no runner Windows: compara as imagens com os baselines, commita as novas como bot e pede aceite para as alteradas | PR, depois do `Verify`; roda também em rascunho |
 | `Site` | Monta o site de documentação (`python -m docs_site`) com os textos da wiki, usando a branch `pr-<n>` dela quando existe, e guarda o resultado como artefato. Roda no runner do snapshot (Windows), para as imagens que ele gera saírem com a mesma fonte. Não publica | PR, depois do `Verify`, só com `site: true` |
 | `Evidence` | Rascunho passa; label `no-evidence` passa; senão exige EVD `Aprovada` na seção `Evidências`, e preenche o PR na evidência | PR, depois do `Verify` |
-| `Result` | Só verde se todos os anteriores passaram. Pulado só conta como verde para `Snapshot`, `Site` e `Evidence`, e só quando é pulado de verdade (push, ou módulo sem site); um `Verify` vermelho mantém o `Result` vermelho | Sempre |
+| `Result` | Só verde se todos os anteriores passaram. Pulado só conta como verde para `Snapshot`, `Site` e `Evidence`, e só quando é pulado de verdade (push, ou módulo sem site); um `Verify` ou `Lint` vermelho mantém o `Result` vermelho, mesmo com o `Tests` pulado por causa dele | Sempre |
 
 O `Tests` é um job, e não uma chamada ao `module-ci`, pelo mesmo motivo do `Python` no
 [`assets-pipeline`](#pipeline-de-pr-docs-e-assets): o grupo de `concurrency` do `python-module-ci` cancelaria a execução a
-cada evento do PR. Por isso o ruff saiu do `Tests` e foi para o `Verify`: roda uma vez, em segundos, e
+cada evento do PR. Por isso o ruff saiu do `Tests` e foi para o `Lint`: roda uma vez, em segundos, e
 não precisa do projeto instalado.
 
-**Nomes dos checks.** Com o job do consumidor chamado `pipeline`: `pipeline / Verify`, `pipeline / Tests`
+**Nomes dos checks.** Com o job do consumidor chamado `pipeline`: `pipeline / Verify`, `pipeline / Lint`, `pipeline / Tests`
 (uma entrada por perna da matriz), `pipeline / Snapshot / commands`, `pipeline / Snapshot / snapshot / snapshot`,
 `pipeline / Evidence / evidence / evidence` e `pipeline / Result`. **O único a exigir é
 `pipeline / Result`**: nenhum outro nome depende da matriz ou do snapshot existir.
@@ -853,7 +854,7 @@ job que depende dele:
 
 | Mudança | Quem lê | Como reavaliar |
 |---|---|---|
-| Título editado | `Verify`, passo `PR title` | O `recheck` reexecuta o `Verify` quando o veredito muda. **Reexecutar o `Verify` reexecuta os jobs depois dele** (`Tests`, `Snapshot`, `Evidence`, `Result`) |
+| Título editado | `Verify`, passo `PR title` | O `recheck` reexecuta o `Verify` quando o veredito muda. **Reexecutar o `Verify` reexecuta os jobs depois dele** (`Lint`, `Tests`, `Snapshot`, `Evidence`, `Result`) |
 | Descrição editada, EVD aprovada no Notion | `Evidence` | O `recheck` e o `evidence-sweep` reexecutam só o `Evidence` e o `Result` |
 | Label `no-evidence` | `Evidence` | Não dispara nada: reexecute o job `Evidence` (*Re-run job*) ou edite a descrição |
 | Label `snapshots:accept` ou `snapshots:all` | O `ui-snapshot-accept`, se o consumidor escutar labels | É o aceite; não precisa reexecutar nada |
@@ -866,7 +867,9 @@ job que depende dele:
 | `pr-title` | `false` | `true` exige o tipo de release no título. O `check_pr.py` lê essa linha no `pr.yml` do consumidor |
 | `dev-dependency-check` | `true` | Falha o PR para `main` ou `release/*` se o `pyproject.toml` fixa pré-release |
 | `extra-patterns` | vazio | Regexes extras de pré-release, uma por linha |
-| `ruff-version` | `0.17.7` | Versão do ruff do `Verify` |
+| `ruff-version` | `0.17.7` | Versão do ruff do `Lint` |
+| `pylint-version` | `4.2.0` | Versão do pylint. Roda só se o repositório tem `pylintrc.toml`; sem ele o passo é pulado, com um aviso. Não tem input para desligar |
+| `pylint-target` | `src` | Pasta do código que o pylint lê, recursivamente |
 | `qt` | `false` | `true` para testes Qt: bibliotecas do Qt no Linux e plataforma offscreen |
 | `install` | `.[test]` | Alvo do `pip install` do `Tests` e do `Snapshot` (vazio = não instala) |
 | `tests-dir` | `tests` | Pasta dos testes |

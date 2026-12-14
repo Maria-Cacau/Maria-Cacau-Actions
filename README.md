@@ -1515,7 +1515,7 @@ declarou `changes_settings=True`, ou quando o reset falha.
 
 ### Contrato que o `installer-check` precisa cumprir
 
-O `Build` usa o `installer-check` como está hoje mais o que ele ainda não expõe (sem isso o job `Build + Installer` não roda):
+O `Build + Installer` usa o `installer-check` como está hoje mais o que ele ainda não expõe (sem isso o job `Build + Installer` não roda):
 
 | | Nome | O que é |
 |---|---|---|

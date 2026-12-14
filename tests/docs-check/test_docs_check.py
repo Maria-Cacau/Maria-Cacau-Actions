@@ -317,6 +317,22 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertIn("needs: verify\n", text.split("  evidence:\n")[1].split("\n  docs:")[0])
         self.assertIn("needs: verify\n", text.split("  docs:\n")[1].split("\n  result:")[0])
 
+    def test_module_lint_blocks_the_tests_and_the_result(self):
+        text = self.read(".github/workflows/module-pipeline.yml")
+        verify = text.split("  verify:\n")[1].split("\n  # Code checks")[0]
+        self.assertNotIn("ruff", verify)
+        lint = text.split("  lint:\n")[1].split("\n  tests:\n")[0]
+        self.assertIn("name: Lint\n", lint)
+        self.assertIn("needs: verify", lint)
+        self.assertIn("run: ruff check .", lint)
+        self.assertIn("run: ruff format --check .", lint)
+        self.assertIn("hashFiles('pylintrc.toml')", lint)
+        self.assertIn('pylint --rcfile pylintrc.toml --recursive=y "$TARGET"', lint)
+        self.assertIn("needs: [verify, lint]", text.split("    name: Tests\n")[1].split("\n    runs-on")[0])
+        result = text.split("  result:\n")[1]
+        self.assertIn("needs: [verify, lint, tests, snapshot, site, evidence]", result)
+        self.assertIn("allow-skipped: snapshot, site, evidence", result)
+
     def test_site_build_never_gets_the_token(self):
         self.assertIn("GH_TOKEN: ${{ inputs.part != 'build' && inputs.token || '' }}", self.read("actions/docs-check/action.yml"))
 

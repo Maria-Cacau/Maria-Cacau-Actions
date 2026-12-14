@@ -322,5 +322,24 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertNotIn("contents:", text)
 
 
+class RealBuildTests(unittest.TestCase):
+    """Runs the real command on a tiny generator: a fake `subprocess.run` accepts arguments the real one refuses."""
+
+    def build(self, body: str) -> int:
+        with tempfile.TemporaryDirectory() as root:
+            package = Path(root, "tools", "docs_site")
+            package.mkdir(parents=True)
+            (package / "__main__.py").write_text(body, encoding="utf-8")
+            return docs_check.run_build({"GITHUB_WORKSPACE": root, "DOCS_WIKI": root})
+
+    def test_a_generator_that_succeeds_passes(self):
+        self.assertEqual(self.build("print('ok')"), 0)
+
+    def test_a_failure_carries_the_last_lines_of_both_outputs(self):
+        with self.assertRaises(docs_check.CheckError) as caught:
+            self.build("import sys; print('primeira'); sys.exit('Código DS23 sem explicação na ajuda: docs/erros.yml')")
+        self.assertIn("Código DS23 sem explicação na ajuda", str(caught.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

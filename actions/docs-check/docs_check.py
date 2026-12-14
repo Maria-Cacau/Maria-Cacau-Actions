@@ -132,7 +132,7 @@ def run_build(env: dict) -> int:
     if (root / requirements).is_file():
         steps.insert(0, ("Falha ao instalar as dependências do site da ajuda", [sys.executable, "-m", "pip", "install", "-r", str(requirements)]))
     for failure, command in steps:
-        result = subprocess.run(command, cwd=root, capture_output=True, text=True, errors="replace", stderr=subprocess.STDOUT)
+        result = subprocess.run(command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         print(result.stdout, end="")
         if result.returncode != 0:
             tail = [line for line in result.stdout.splitlines() if line.strip()][-TAIL_LINES:]

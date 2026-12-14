@@ -1,0 +1,31 @@
+name: module-site-publish
+description: >
+  Publishes a module's documentation site on GitHub Pages after a release, as steps of the caller's own
+  job: builds it from the release tag, once the wiki of that merge is published. It never enables Pages:
+  while it is off, the check step fails and says what to turn on. The calling job needs contents: read,
+  pull-requests: read, pages: write, id-token: write, the github-pages environment, and a Windows runner
+  (windows-2025) so the images the site draws use the same fonts as the snapshots.
+
+inputs:
+  tag:
+    description: Output `tag` do job de release
+    required: true
+
+outputs:
+  page-url:
+    description: Endereço do site publicado
+    value: ${{ steps.site.outputs.page-url }}
+
+runs:
+  using: composite
+  steps:
+    - id: site
+      uses: Kings-Platform/KingsActions/actions/site-publish@v2
+      with:
+        tag: ${{ inputs.tag }}
+        # The same values as the Site job of module-pipeline.
+        install: -e ".[docs]"
+        command: python -m docs_site
+        site-dir: build/docs-site/site
+        qt: true
+        wiki: true

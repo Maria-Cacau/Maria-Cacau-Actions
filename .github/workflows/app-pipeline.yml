@@ -2,7 +2,7 @@ name: app-pipeline
 
 # One graph for the PyQt app: Verify (PR title, dev dependency check, workflow audit) -> Lint (ruff, pylint)
 # -> Tests; Docs (PRs into develop) and Evidence wait only for Verify -> Result. Tests is pyqt-app-ci written
-# out as a job, minus the ruff: calling pyqt-app-ci would add its own concurrency group, which cancels a run on
+# out as a job, minus the ruff, plus the coverage gate: calling pyqt-app-ci would add its own concurrency group, which cancels a run on
 # any event of the PR, not only on a new commit, and its ruff step would run a second time. Result is the one
 # job to require.
 
@@ -84,6 +84,16 @@ on:
         required: false
         type: string
         default: tests
+      coverage-new-code:
+        description: "Cobertura mínima (%) das linhas que o PR adiciona ou altera. Só vale no repositório que configura cobertura (tabela [tool.coverage] no pyproject.toml)"
+        required: false
+        type: string
+        default: '80'
+      coverage-total:
+        description: "Cobertura total mínima (%). Só vale no repositório que configura cobertura (tabela [tool.coverage] no pyproject.toml)"
+        required: false
+        type: string
+        default: '80'
     secrets:
       notion-token:
         description: Token da integração do Notion, somente leitura
@@ -248,6 +258,12 @@ jobs:
           package: ${{ inputs.package }}
           exclude: ${{ inputs.import-exclude }}
 
+      # Opt-in by the repository: without a coverage configuration this step and the gate below skip.
+      - name: Coverage on (only when the project configures it)
+        uses: Kings-Platform/KingsActions/actions/coverage-gate@v2
+        with:
+          part: enable
+
       - name: Smoke tests (skipped while the folder does not exist)
         uses: Kings-Platform/KingsActions/actions/optional-pytest@v2
         env:
@@ -261,6 +277,15 @@ jobs:
         with:
           path: ${{ inputs.tests }}
           ignore: ${{ inputs.smoke-tests }}
+
+      # Judges the coverage the two test steps above measured; a failure fails Tests and so Result.
+      - name: Coverage gate
+        uses: Kings-Platform/KingsActions/actions/coverage-gate@v2
+        with:
+          part: check
+          base-ref: ${{ github.base_ref }}
+          min-new-code: ${{ inputs.coverage-new-code }}
+          min-total: ${{ inputs.coverage-total }}
 
   # The job name `Evidence` is what the sweep and the recheck look for. A push has no description to read.
   evidence:

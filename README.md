@@ -1067,7 +1067,7 @@ flowchart LR
 |---|---|---|
 | `Verify` | Título do PR (só com `pr-title: true`), dependência de pré-release no `pyproject.toml` (PR para `main` ou `release/*`), auditoria dos workflows (zizmor, falha em `high`). Só as regras do PR: o código é do `Lint`. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título e dependência só em PR |
 | `Lint` | No `ubuntu-latest`: `ruff check` no pacote (com `ruff: true`) e, se o repositório tem `pylintrc.toml` na raiz, `pylint --rcfile pylintrc.toml <pacote>`. Os dois bloqueiam e os dois sempre rodam, então uma execução lista os problemas de ambos. Sem o `pylintrc.toml` o pylint é pulado, com um aviso. As duas ferramentas só leem o código (as regras do pylint são `duplicate-code`, `unreachable` e `redefined-outer-name`, que não resolvem imports): instala a ferramenta, não o app nem as dependências dele | Depois do `Verify`; roda também em rascunho |
-| `Tests` | No `windows-2025`, do mais barato ao mais caro, parando no primeiro que falha: instala o projeto, compila o pacote, importa todos os módulos, smoke tests e testes unitários. É o `pyqt-app-ci` sem o ruff; smoke e testes são pulados, com aviso, enquanto a pasta não existe | Depois do `Lint`: um `Lint` vermelho não gasta o runner do Windows; roda também em rascunho |
+| `Tests` | No `windows-2025`, do mais barato ao mais caro, parando no primeiro que falha: instala o projeto, compila o pacote, importa todos os módulos, smoke tests e testes unitários, e então a [trava de cobertura](#trava-de-cobertura). É o `pyqt-app-ci` sem o ruff; smoke e testes são pulados, com aviso, enquanto a pasta não existe | Depois do `Lint`: um `Lint` vermelho não gasta o runner do Windows; roda também em rascunho |
 | `Docs` | Ajuda do app, no `ubuntu-latest`: a [regra de labels](#ajuda-do-pr-docs) e o build do site de ajuda. Os dois rodam sempre, então uma execução lista os dois problemas | PR com base `develop`, depois do `Verify`; roda também em rascunho |
 | `Evidence` | Rascunho passa; label `no-evidence` passa; senão exige EVD `Aprovada` na seção `Evidências`, e preenche o PR na evidência | PR, depois do `Verify` |
 | `Result` | Só verde se todos os anteriores passaram. Pulado só conta como verde para `Docs` e `Evidence`, e só quando é pulado de verdade (push, ou base que não é `develop`); um `Verify` ou `Lint` vermelho (ou cancelado) mantém o `Result` vermelho, mesmo com o `Tests` pulado por causa dele | Sempre |
@@ -1117,6 +1117,24 @@ labels reexecuta o job, mesmo quando o resultado seria o mesmo. O consumidor pre
 unlabeled]` no `recheck.yml` (ver o exemplo abaixo), e da label `no-docs` criada no repo.
 O PR de fork não é reexecutado: o token dele não reexecuta jobs.
 
+### Trava de cobertura
+
+O `Tests` mede a cobertura enquanto roda os mesmos testes de antes (os testes rodam **uma vez**) e, no fim, uma trava
+confere dois números, os dois bloqueantes desde o início: **80% das linhas que o PR adiciona ou altera** e **80% no
+total**. Quem trava é a action [`coverage-gate`](https://github.com/Kings-Platform/KingsActions#example-coverage-gate)
+do KingsActions; os limites são os inputs `coverage-new-code` e `coverage-total` deste workflow.
+
+- **Opt-in pelo repositório.** O passo `Coverage on` liga o `pytest-cov` só se o repositório configura cobertura (tabela
+  `[tool.coverage]` no `pyproject.toml`, ou `.coveragerc`). Sem ela, os dois passos pulam com um aviso e nada muda. É por
+  isso que a `main` do app (v5), sem essa configuração, não é afetada, e a `develop` (v6), com ela, é.
+- **O que medir e omitir** fica no `pyproject.toml` do app (`source`, `omit`, `branch`, `relative_files = true`: os testes
+  rodam no Windows e o relatório é lido no mesmo job, mas os caminhos precisam ser relativos para casar com o diff).
+- **Linhas novas** são `git diff origin/<base>...HEAD`: o diff contra o ancestral comum com a base do PR. Um PR cuja branch
+  está atrás da base não responde pelas linhas dos outros, e um PR sem código medido alterado (docs, CI) passa.
+- **Saída:** o resumo do job traz os dois números e as linhas novas sem teste, e, quando reprova, as linhas são anotadas no
+  PR. Não comenta no PR e não pede permissão de escrita. Reprovar a trava reprova o `Tests` e, portanto, o `Result`.
+- Em `push` (sem base de PR) a trava é pulada.
+
 ### PRs de release e de sync
 
 | PR | `Verify` | `Tests` | `Evidence` |
@@ -1156,6 +1174,7 @@ dispara **uma** execução, não uma por label (o `pre-merge` de hoje também es
 | `import-exclude` | vazio | Globs de módulos que a checagem de import ignora, um por linha |
 | `smoke-tests`, `smoke-timeout` | `tests/smoke`, `300` | Pasta dos smoke tests (pulada se não existir) e segundos até serem mortos |
 | `tests` | `tests` | Pasta dos testes unitários, sem o smoke (pulada se não existir) |
+| `coverage-new-code`, `coverage-total` | `80`, `80` | Cobertura mínima (%) das linhas que o PR adiciona ou altera e da total. Só valem no repositório que configura cobertura (ver [Trava de cobertura](#trava-de-cobertura)) |
 
 Secrets: `notion-token` (obrigatório, leitura) e `notion-sync-token` (opcional; sem ele o PR não é
 preenchido na evidência).

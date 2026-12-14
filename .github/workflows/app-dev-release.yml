@@ -33,6 +33,11 @@ on:
         required: false
         type: boolean
         default: false
+      skip-installer-test:
+        description: "Com `installer`: pula o teste do instalador (instalar, abrir, atualizar e desinstalar) e publica o pre-release mesmo assim. As notas da release começam com um aviso disso e de quem rodou"
+        required: false
+        type: boolean
+        default: false
       install:
         description: "ci: alvo do pip install (um extra que o projeto não declara só gera um aviso do pip)"
         required: false
@@ -74,6 +79,11 @@ jobs:
       clear-cache: ${{ inputs.clear-cache }}
       installer: ${{ inputs.installer }}
       app-id: ${{ inputs.app-id }}
+      # O que o teste do instalador precisa saber do app: onde ele guarda os dados e o log, e como é um erro em português.
+      installer-test-user-data-dir: '%USERPROFILE%\.mariacacau'
+      installer-test-app-log: '%USERPROFILE%\.mariacacau\logs.log'
+      installer-test-error-title: '(?i)\b(erro|falha|falhou|exceção|não foi possível|error|fatal|exception|traceback|failed|failure|cannot|unable|crash(ed)?|stopped working|not responding|parou de funcionar|não está respondendo)\b'
+      skip-installer-test: ${{ inputs.skip-installer-test }}
       tag-prefix: ''
       build-args: build
       plugins: pyqt6

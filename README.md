@@ -1184,10 +1184,17 @@ build, com os valores do app (`windows-2025`, pacote `maria_cacau`). Um CI verme
 |---|---|---|---|
 | `ci` | `false` | Os três | `true` liga o CI. No `app-distribution` só roda quando a versão mudou, e não há como pular |
 | `skip-ci` | `false` | `app-dev-release` e `app-snapshot` | Com `ci`: pula o CI e builda o pre-release mesmo assim, para um build que precisa chegar ao QA antes dos testes ficarem prontos. As notas da release abrem com um aviso de que o CI foi pulado e por quem |
+| `skip-installer-test` | `false` | `app-dev-release` e `app-snapshot` | Com `installer`: pula o teste do instalador e publica mesmo assim. As notas da release abrem com um aviso. Independe do `skip-ci` |
 | `install` | `.[test]` | Os três | Alvo do `pip install` do CI |
 | `ruff` | `true` | Os três | Roda o `ruff check` no pacote |
 | `import-exclude` | vazio | Os três | Globs de módulos que a checagem de import ignora |
 | `include-package-data` | `tzdata` | Os três | Vale para o build, com ou sem CI: pacotes cujos arquivos de dados vão no `.exe`, separados por espaço. Faltando um, o build passa e o app quebra ao abrir. Com o design system como pacote (v6), use `tzdata mc_designsystem` |
+
+Com `installer: true`, o instalador gerado é testado de verdade antes de publicar: instala, abre o app, atualiza a
+partir da última release com instalador (quando existe) e desinstala. Se falhar, **nada é publicado**, e os logs e
+prints ficam como artefato do run. Os wrappers já passam o que é do app: a pasta de dados (`~/.mariacacau`), o log e
+como reconhecer uma janela de erro em português. Detalhes no
+[KingsActions](https://github.com/Kings-Platform/KingsActions#installer-test).
 
 O `ci` começa **desligado** porque nem toda branch do app passa com os padrões: a `main` tem achados do ruff
 (sem configuração de ruff no `pyproject.toml`) e precisa de `ruff: false`; `develop` e épicas passam com os

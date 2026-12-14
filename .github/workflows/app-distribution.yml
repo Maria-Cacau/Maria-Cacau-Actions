@@ -64,6 +64,10 @@ jobs:
       clear-cache: ${{ inputs.clear-cache }}
       installer: ${{ inputs.installer }}
       app-id: ${{ inputs.app-id }}
+      # O que o teste do instalador precisa saber do app: onde ele guarda os dados e o log, e como é um erro em português.
+      installer-test-user-data-dir: '%USERPROFILE%\.mariacacau'
+      installer-test-app-log: '%USERPROFILE%\.mariacacau\logs.log'
+      installer-test-error-title: '(?i)\b(erro|falha|falhou|exceção|não foi possível|error|fatal|exception|traceback|failed|failure|cannot|unable|crash(ed)?|stopped working|not responding|parou de funcionar|não está respondendo)\b'
       tag-prefix: ''
       test-tag-pattern: '{major}.{minor}-Test'
       build-args: build

@@ -35,6 +35,11 @@ on:
         required: false
         type: boolean
         default: false
+      skip-installer-test:
+        description: "Com `installer`: pula o teste do instalador (instalar, abrir, atualizar e desinstalar) e publica o pre-release mesmo assim. As notas da release começam com um aviso disso e de quem rodou"
+        required: false
+        type: boolean
+        default: false
       install:
         description: "ci: alvo do pip install (um extra que o projeto não declara só gera um aviso do pip)"
         required: false
@@ -76,6 +81,7 @@ jobs:
       clear-cache: ${{ inputs.clear-cache }}
       installer: ${{ inputs.installer }}
       app-id: ${{ inputs.app-id }}
+      skip-installer-test: ${{ inputs.skip-installer-test }}
       ci: ${{ inputs.ci }}
       skip-ci: ${{ inputs.skip-ci }}
       install: ${{ inputs.install }}

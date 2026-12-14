@@ -22,8 +22,9 @@ def find_tests(files: list[pathlib.Path]) -> tuple[dict[str, str], list[str]]:
     return found, sorted(set(duplicated))
 
 
-def check(scenarios: list[dict], registry: dict, tests: dict[str, str], allow_missing: bool, duplicated: list[str] = ()) -> dict:
-    """Classifies every essential scenario. `failing` is what makes the job red."""
+def check(scenarios: list[dict], registry: dict, tests: dict[str, str], allowed_missing: list[str], duplicated: list[str] = ()) -> dict:
+    """Classifies every essential scenario. `failing` is what makes the job red: a problem, a scenario without a test that is not
+    on the explicit list of ids accepted as missing, or a registry entry whose scenario is no longer essential."""
     covered, problems, missing = [], [], []
     ids = {s['id'] for s in scenarios}
     for scenario in scenarios:
@@ -40,9 +41,10 @@ def check(scenarios: list[dict], registry: dict, tests: dict[str, str], allow_mi
         else:
             covered.append({'id': scenario['id'], 'title': scenario['title'], 'test': entry['test']})
     orphans = sorted(set(registry) - ids)
-    failing = bool(problems) or (bool(missing) and not allow_missing)
+    unaccepted = [m['id'] for m in missing if m['id'] not in allowed_missing]
+    failing = bool(problems) or bool(unaccepted) or bool(orphans)
     return {'covered': covered, 'problems': problems, 'missing': missing, 'orphans': orphans,
-            'allow_missing': allow_missing, 'failing': failing}
+            'allowed_missing': sorted(allowed_missing), 'unaccepted': unaccepted, 'failing': failing}
 
 
 def markdown(report: dict) -> str:
@@ -51,11 +53,10 @@ def markdown(report: dict) -> str:
     for problem in report['problems']:
         rows.append(f'- PROBLEM {problem["id"]} ({problem["title"]}): {problem["why"]}')
     if report['missing']:
-        mode = 'allowed by allow-missing' if report['allow_missing'] else 'FAILS (allow-missing is false)'
-        rows.append(f'- {len(report["missing"])} essential scenarios have no test ({mode}):')
-        rows += [f'  - {m["id"]}: {m["title"]}' for m in report['missing']]
+        rows.append(f'- {len(report["missing"])} essential scenarios have no test ({len(report["unaccepted"])} not on the allowed-missing list, which fails):')
+        rows += [f'  - {m["id"]}: {m["title"]}{"" if m["id"] in report["allowed_missing"] else "  <- NOT ACCEPTED"}' for m in report['missing']]
     for orphan in report['orphans']:
-        rows.append(f'- warning: registry entry {orphan} is not an essential scenario any more')
+        rows.append(f'- FAILS: registry entry {orphan} is not an essential scenario any more')
     return '\n'.join(rows) + '\n'
 
 

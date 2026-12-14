@@ -1,6 +1,24 @@
 {
- "counts": {"pedido": "orders", "item": "items", "iten": "items", "produto": "products"},
- "flags": [["autenticada", "authenticated"], ["planilha ativa", "sheet_active"], ["estado vazio", "empty_state"]],
+ "counts": {
+  "pedido": "orders",
+  "item": "items",
+  "iten": "items",
+  "produto": "products"
+ },
+ "flags": [
+  [
+   "autenticada",
+   "authenticated"
+  ],
+  [
+   "planilha ativa",
+   "sheet_active"
+  ],
+  [
+   "estado vazio",
+   "empty_state"
+  ]
+ ],
  "labels": {
   "orders": "Pedidos",
   "items": "Itens a expedir",
@@ -11,5 +29,14 @@
   "authenticated": "Credenciais configuradas",
   "sheet_active": "Planilha selecionada",
   "empty_state": "Produtos vazio"
- }
+ },
+ "glue": [
+  "janela",
+  "aparece",
+  "está",
+  "produtos",
+  "vejo",
+  "cards",
+  "mostram"
+ ]
 }

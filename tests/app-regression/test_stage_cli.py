@@ -45,7 +45,7 @@ class StageTests(unittest.TestCase):
 
     def env(self, **kwargs):
         return {'HEAD_REF': 'release/6.0.0', 'RELEASE_PREFIX': 'release/', 'GITHUB_OUTPUT': str(self.out), 'TESTS_DIR': str(support.FIXTURES / 'app-tests'),
-                'NOTION_TOKEN': 'tok', 'NOTION_DATA_SOURCE': 'ds', 'ALLOW_MISSING': 'true', 'PREMERGE_TIMEOUT_MINUTES': '1', **kwargs}
+                'NOTION_TOKEN': 'tok', 'NOTION_DATA_SOURCE': 'ds', 'ALLOWED_MISSING': ' '.join(s['id'] for s in SCENARIOS if s['id'] not in ('MCBDD-1', 'MCBDD-2', 'MCBDD-3')), 'PREMERGE_TIMEOUT_MINUTES': '1', **kwargs}
 
     def test_a_pull_request_that_is_not_a_release_finishes_at_once_without_reading_anything(self):
         self.assertEqual(stage.job(self.env(HEAD_REF='feat/x', NOTION_TOKEN='')), 0)
@@ -65,8 +65,10 @@ class StageTests(unittest.TestCase):
         coverage = json.loads(pathlib.Path('scenarios/coverage.json').read_text())
         self.assertEqual([c['id'] for c in coverage['covered']], ['MCBDD-2', 'MCBDD-3'])
 
-    def test_uncovered_scenarios_fail_when_allow_missing_is_false(self):
-        self.assertEqual(stage.job(self.env(ALLOW_MISSING='false'), lambda: GREEN, notion_call), 1)
+    def test_an_uncovered_scenario_that_is_not_on_the_allowed_list_fails(self):
+        self.assertEqual(stage.job(self.env(ALLOWED_MISSING=''), lambda: GREEN, notion_call), 1)
+        listed = [s['id'] for s in SCENARIOS if s['id'] not in ('MCBDD-1', 'MCBDD-2', 'MCBDD-3')]
+        self.assertEqual(stage.job(self.env(ALLOWED_MISSING=' '.join(listed[1:])), lambda: GREEN, notion_call), 1)
 
     def test_a_failed_premerge_stops_before_notion_is_read(self):
         def never(*args):

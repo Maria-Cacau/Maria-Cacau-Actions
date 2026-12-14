@@ -22,7 +22,7 @@ def summary(results: dict) -> str:
         worst = max([s['image']['changed'] for s in r['steps']] or [0])
         rows.append(f'| {r["id"]} — {r["title"]} | {"APROVADO" if r["ok"] else "REPROVADO"} | {len(r["steps"])} | {worst} | {len(r["problems"])} |')
     passed = sum(r['ok'] for r in results['results'])
-    rule = 'permitido por allow-missing' if results['allow_missing'] else 'reprova'
+    rule = 'todos na lista de aceitos' if not [m for m in results['missing'] if m['id'] not in results['allowed_missing']] else 'há ids fora da lista, reprova'
     rows += ['', f'{passed} de {len(results["results"])} cenários aprovados; {len(results["missing"])} essenciais sem teste ({rule}). Cenários lidos de: {results["source"]}.']
     if results.get('installer'):
         rows.append(f'Instalador: {results["installer"]["file"]} (sha256 {results["installer"]["sha256"]}).')

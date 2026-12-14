@@ -1470,12 +1470,12 @@ jobs:
     with:
       app-id: D68E7972-373F-4899-9F20-06DF1460B5F2
       # Enquanto os cenários essenciais não têm teste, os sem teste são listados no relatório mas não reprovam.
-      allow-missing: true
+      allowed-missing: MCBDD-87 MCBDD-88
     secrets:
       notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
 ```
 
-Inputs: `app-id` (obrigatório), `include-package-data`, `app-name`, `tests-dir` (`tests/regression`), `allow-missing` (`false`),
+Inputs: `app-id` (obrigatório), `include-package-data`, `app-name`, `tests-dir` (`tests/regression`), `allowed-missing` (vazio),
 `release-prefix` (`release/`), `premerge-check` (`pipeline / Result`), `premerge-timeout-minutes` (45), `approval-environment`
 (`release-evidence`), `notion-data-source`. O repo chamador precisa do environment com os revisores.
 

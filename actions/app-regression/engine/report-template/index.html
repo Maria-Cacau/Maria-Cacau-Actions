@@ -24,7 +24,7 @@ const failed = data.results.length - passed;
 const installer = data.installer
   ? `<p>Instalador testado: <code>${esc(data.installer.file)}</code> · sha256 <code>${esc(data.installer.sha256)}</code> · artefato <code>${esc(data.installer.artifact)}</code> do run ${esc(data.installer.run_id)}</p>`
   : '<p class="bad">Sem registro do instalador.</p>';
-const rule = data.allow_missing ? 'permitido por allow-missing' : 'reprova (allow-missing = false)';
+const rule = data.missing.every(m => data.allowed_missing.includes(m.id)) ? 'todos na lista de aceitos' : 'há ids fora da lista, reprova';
 const missing = data.missing.map(m => `<li>${esc(m.id)} — ${esc(m.title)}</li>`).join('') || '<li>nenhum</li>';
 const problems = data.problems.map(p => `<li class="bad">${esc(p.id)} — ${esc(p.title)}: ${esc(p.why)}</li>`).join('');
 const rows = data.results.map(r => `<tr><td><a href="${esc(r.id)}.html">${esc(r.id)}</a></td><td>${esc(r.title)}</td><td>${badge(r.ok)}</td>

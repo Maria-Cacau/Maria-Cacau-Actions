@@ -41,10 +41,10 @@ inputs:
     description: Minutes to wait for that check before failing
     required: false
     default: '45'
-  allow-missing:
-    description: "'true' lets essential scenarios without a test pass (they are still listed)"
+  allowed-missing:
+    description: Ids (separated by spaces or commas) of essential scenarios that may have no test yet; any other scenario without a test fails
     required: false
-    default: 'false'
+    default: ''
   notion-token:
     description: Token of the Notion integration that can read the scenarios database
     required: false
@@ -125,7 +125,7 @@ runs:
         RELEASE_PREFIX: ${{ inputs.release-prefix }}
         PREMERGE_CHECK: ${{ inputs.premerge-check }}
         PREMERGE_TIMEOUT_MINUTES: ${{ inputs.premerge-timeout-minutes }}
-        ALLOW_MISSING: ${{ inputs.allow-missing }}
+        ALLOWED_MISSING: ${{ inputs.allowed-missing }}
         NOTION_TOKEN: ${{ inputs.notion-token }}
         NOTION_DATA_SOURCE: ${{ inputs.notion-data-source }}
         GH_TOKEN: ${{ inputs.github-token }}

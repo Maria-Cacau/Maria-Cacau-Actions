@@ -166,6 +166,38 @@ class RunWithFakeAppTests(unittest.TestCase):
             self.assertTrue(any('não estava aberto' in p for p in problems([], 'Erro DS06')))
             self.assertTrue(any('inesperado' in p for p in problems(['Erro DS06'], '')))
 
+    def test_a_mask_can_be_a_function_and_the_vocabulary_masks_every_step(self):
+        app = fake_app.App()
+        parsed = {'lines': [{'keyword': 'Dado', 'text': 't'}], 'expectations': []}
+        ctx = runner.Context(app, {'id': 'MCBDD-X'}, parsed, pathlib.Path(tempfile.mkdtemp()), ('?products.screen_marker',))
+        ctx.step(lambda a: ctx.photo('antes'), (lambda a: [5, 6, 7, 8], lambda a: None, lambda a: [[1, 1, 2, 2], [3, 3, 4, 4]]))
+        self.assertEqual(ctx.steps[0]['masks'], [[5, 6, 7, 8], [1, 1, 2, 2], [3, 3, 4, 4], [1, 2, 30, 20]])
+        self.assertEqual([(p['shot'], p['masks']) for p in ctx.steps[0]['photos']], [('01-antes.png', [[1, 2, 30, 20]])])
+        self.assertTrue((ctx.folder / '01-antes.png').is_file())
+
+    def test_what_the_world_of_the_scenario_checks_after_the_run_can_fail_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            functions, states = runner.load_tests(TESTS)
+            registry = layout.registry(TESTS)
+
+            class World:
+                def __call__(self):
+                    return {}, 'ready'
+
+                def check(self):
+                    raise RuntimeError('a request nobody answered')
+
+            function = functions['test_query_by_click_updates_cards']
+            function.environment = World()
+            try:
+                out = pathlib.Path(tmp) / 'r'
+                runner.run_scenario({'id': 'MCBDD-2', 'test': registry['MCBDD-2']['test']}, SCENARIOS['MCBDD-2'], function, VOCABULARY, out, runner.Session(FakeDriver, states))
+                record = json.loads((out / 'MCBDD-2' / 'scenario.json').read_text(encoding='utf-8'))
+                self.assertIn('a request nobody answered', record['fatal'])
+                self.assertFalse(record['steps'][-1]['ok'])
+            finally:
+                function.environment = None
+
     def test_an_optional_mask_is_applied_only_when_the_control_is_on_the_screen(self):
         app = fake_app.App()
         ctx = runner.Context(app, {'id': 'MCBDD-X'}, {'lines': [{'keyword': 'Dado', 'text': 't'}], 'expectations': []}, pathlib.Path(tempfile.mkdtemp()))
@@ -198,7 +230,7 @@ class RunWithFakeAppTests(unittest.TestCase):
             (tests / 'vocabulary.json').write_text(json.dumps(VOCABULARY))
             self.references(out, tmp).rename(tests / 'references')
             coverage = {'covered': [{'id': 'MCBDD-1', 'test': 't'}, {'id': 'MCBDD-2', 'test': 't'}], 'missing': [{'id': 'MCBDD-4', 'title': 'x', 'hash': 'h'}],
-                        'problems': [], 'orphans': [], 'allow_missing': True}
+                        'problems': [], 'orphans': [], 'allowed_missing': ['MCBDD-4']}
             ev = pathlib.Path(tmp) / 'evidence'
             summary = validate.validate_all({'source': 'notion-api', 'scenarios': list(SCENARIOS.values())}, coverage, out, tests, ev, '6.0.0', {})
             evidence.report(ev)

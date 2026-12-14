@@ -40,7 +40,7 @@ def job(env: dict, fetch=None, call=None) -> int:
     data = scenarios.read(env.get('NOTION_TOKEN', ''), env.get('NOTION_DATA_SOURCE', ''), call)
     scenarios.write(out / 'scenarios.json', data)
     tests_by_name, duplicated = registry.find_tests(layout.scenario_files(tests))
-    report = registry.check(data['scenarios'], layout.registry(tests), tests_by_name, env.get('ALLOW_MISSING', 'false').lower() == 'true', duplicated)
+    report = registry.check(data['scenarios'], layout.registry(tests), tests_by_name, env.get('ALLOWED_MISSING', '').replace(',', ' ').split(), duplicated)
     only = env.get('ONLY', '').replace(',', ' ').split()
     if only:  # a run of a few scenarios while the tests are written: the others are neither run nor reported
         report['covered'] = [c for c in report['covered'] if c['id'] in only]

@@ -79,39 +79,61 @@ def load_tests(tests_dir: pathlib.Path) -> tuple[dict, dict]:
     return functions, states
 
 
+def resolve_masks(app, items) -> list[list[int]]:
+    """Rectangles to hide in the capture. An item is a control id; `?id` (only when the control is on the screen); or a function
+    of the app that returns one rectangle, a list of them, or None (what moves by itself, like a date inside a sentence)."""
+    present = app.ids() if any(isinstance(i, str) and i.startswith('?') for i in items) else set()
+    rects: list[list[int]] = []
+    for item in items:
+        if callable(item):
+            found = item(app)
+            rects += [] if not found else (found if isinstance(found[0], (list, tuple)) else [found])
+        elif not item.startswith('?') or item[1:] in present:
+            rects.append(app.rect_of(item.removeprefix('?')))
+    return rects
+
+
 class Context:
     """What a test sees: the app, the expected values of its scenario, and `step`, called once per scenario line."""
 
-    def __init__(self, app, scenario: dict, parsed: dict, folder: pathlib.Path) -> None:
-        self.app, self.parsed, self.folder, self.scenario = app, parsed, folder, scenario
+    def __init__(self, app, scenario: dict, parsed: dict, folder: pathlib.Path, always: tuple = ()) -> None:
+        self.app, self.parsed, self.folder, self.scenario, self.always = app, parsed, folder, scenario, tuple(always)
         self.steps: list[dict] = []
+        self.photos: list[dict] = []
 
     def value(self, key: str):
         return next(e['value'] for e in self.parsed['expectations'] if e['key'] == key)
 
-    def step(self, action, mask_ids: tuple[str, ...] = (), dialog: str = '') -> None:
+    def photo(self, name: str, mask_ids: tuple = ()) -> None:
+        """An extra image inside the running step, for a moment the end of the step no longer shows. It is compared with its
+        reference like the step's own image."""
+        file = f'{len(self.steps) + 1:02d}-{name}.png'
+        masks = resolve_masks(self.app, tuple(mask_ids) + self.always)
+        self.photos.append({'shot': file, 'masks': masks, 'size': list(self.app.shot(self.folder / file))})
+
+    def step(self, action, mask_ids: tuple = (), dialog: str = '') -> None:
         """Runs `action(app)` (returns the dict of values read through UI Automation), then captures the window.
         `dialog` is the text of a dialog the line promises: it must be open at the capture, and is the only one allowed.
-        A mask id that starts with `?` is masked only when the control is on the screen (a result that may or may not be showing)."""
+        See `resolve_masks` for what a mask can be."""
         index = len(self.steps)
         line = self.parsed['lines'][index]
         if self.app.recorder:
             self.app.recorder.caption = f'{line["keyword"]} {line["text"]}'
         started, reads, error = time.time(), {}, ''
+        self.photos = []
         try:
             reads = action(self.app) or {}
         except Exception as exc:
             error = repr(exc)[:400]
         try:
-            present = self.app.ids() if any(i.startswith('?') for i in mask_ids) else set()
-            masks = [self.app.rect_of(i.removeprefix('?')) for i in mask_ids if not i.startswith('?') or i[1:] in present]
+            masks = resolve_masks(self.app, tuple(mask_ids) + self.always)
         except Exception as exc:
             masks, error = [], error or f'mask: {exc!r}'[:400]
         name = f'{index + 1:02d}.png'
         size = self.app.shot(self.folder / name)
         self.steps.append({'n': index + 1, 'keyword': line['keyword'], 'text': line['text'], 'shot': name, 'ok': not error, 'error': error,
                            'seconds': round(time.time() - started, 2), 'reads': reads, 'masks': masks, 'size': list(size),
-                           'dialogs': self.app.dialogs(), 'expected_dialog': dialog})
+                           'dialogs': self.app.dialogs(), 'expected_dialog': dialog, 'photos': self.photos})
         print('PASS' if not error else 'FAIL', self.scenario['id'], line['keyword'], line['text'], reads, error, flush=True)
 
 
@@ -189,8 +211,11 @@ def run_scenario(entry: dict, scenario: dict, function, vocabulary: dict, out: p
         app.recorder = recorder
         sampler = Sampler(recorder)
         sampler.start()
-        ctx = Context(app, scenario, parsed, folder)
+        ctx = Context(app, scenario, parsed, folder, vocabulary.get('masks', []))
         function(ctx)
+        check = getattr(getattr(function, 'environment', None), 'check', None)
+        if check:
+            check()  # what the scenario's world says about the run (for instance a request nobody answered)
         if len(ctx.steps) != len(parsed['lines']):
             fatal = f'the test recorded {len(ctx.steps)} steps for {len(parsed["lines"])} scenario lines'
     except Exception as exc:

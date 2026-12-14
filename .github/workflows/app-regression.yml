@@ -31,11 +31,11 @@ on:
         required: false
         type: string
         default: tests/regression
-      allow-missing:
-        description: "'true' lets essential scenarios without a test pass; the report always lists them"
+      allowed-missing:
+        description: Ids (separated by spaces) of essential scenarios that may have no test yet; any other one without a test fails, and so does a registry entry of a scenario that is no longer essential
         required: false
-        type: boolean
-        default: false
+        type: string
+        default: ''
       release-prefix:
         description: Head branches that start with this prefix are release branches
         required: false
@@ -98,7 +98,7 @@ jobs:
           release-prefix: ${{ inputs.release-prefix }}
           premerge-check: ${{ inputs.premerge-check }}
           premerge-timeout-minutes: ${{ inputs.premerge-timeout-minutes }}
-          allow-missing: ${{ inputs.allow-missing }}
+          allowed-missing: ${{ inputs.allowed-missing }}
           notion-token: ${{ secrets.notion-token }}
           notion-data-source: ${{ inputs.notion-data-source }}
           github-token: ${{ github.token }}

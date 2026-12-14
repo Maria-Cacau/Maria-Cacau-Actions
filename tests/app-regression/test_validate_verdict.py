@@ -12,7 +12,7 @@ import validate
 import verdict
 
 TEXT = 'Dado que a\nQuando b\nEntão vejo 3 pedidos e 80 itens'
-VOCABULARY = {'counts': {'pedido': 'orders', 'iten': 'items'}, 'labels': {'orders': 'Pedidos', 'items': 'Itens a expedir'}}
+VOCABULARY = {'glue': ['vejo'], 'counts': {'pedido': 'orders', 'iten': 'items'}, 'labels': {'orders': 'Pedidos', 'items': 'Itens a expedir'}}
 
 
 def write_run(root, reads_then, image_value=250, ok=True, dialogs=()):
@@ -42,6 +42,49 @@ class ValidateTests(unittest.TestCase):
             write_run(root, **kwargs)
             return run(root)
 
+    def edit_step(self, root, n, **changes):
+        path = root / 'reg' / 'MCBDD-9' / 'scenario.json'
+        data = json.loads(path.read_text())
+        data['steps'][n - 1].update(changes)
+        path.write_text(json.dumps(data))
+
+    def test_masks_that_hide_most_of_the_image_fail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            write_run(root, reads_then={'orders': 3, 'items': 80})
+            self.edit_step(root, 3, masks=[[0, 0, 60, 40]], size=[60, 40])
+            result = run(root)
+            self.assertFalse(result['ok'])
+            self.assertIn('máscaras escondem 100%', str(result['problems']))
+
+    def test_small_masks_are_fine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            write_run(root, reads_then={'orders': 3, 'items': 80})
+            self.edit_step(root, 3, masks=[[0, 0, 10, 10]], size=[60, 40])
+            self.assertTrue(run(root)['ok'])
+
+    def test_a_missing_png_is_a_failure_of_the_scenario_not_a_crash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            write_run(root, reads_then={'orders': 3, 'items': 80})
+            (root / 'reg' / 'MCBDD-9' / '03.png').unlink()
+            result = run(root)
+            self.assertFalse(result['ok'])
+            self.assertIn('não foi gravada', str(result['problems']))
+
+    def test_an_extra_photo_is_compared_with_its_own_reference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            write_run(root, reads_then={'orders': 3, 'items': 80})
+            Image.fromarray(np.full((40, 60, 3), 250, np.uint8)).save(root / 'reg' / 'MCBDD-9' / '03-falha.png')
+            self.edit_step(root, 3, photos=[{'shot': '03-falha.png', 'masks': [], 'size': [60, 40]}])
+            self.assertIn('sem imagem de referência', str(run(root)['problems']))
+            Image.fromarray(np.full((40, 60, 3), 250, np.uint8)).save(root / 'refs' / 'MCBDD-9' / '03-falha.png')
+            self.assertTrue(run(root)['ok'])
+            Image.fromarray(np.full((40, 60, 3), 100, np.uint8)).save(root / 'reg' / 'MCBDD-9' / '03-falha.png')
+            self.assertIn('03-falha.png', str(run(root)['problems']))
+
     def test_everything_matches(self):
         self.assertTrue(self.check(reads_then={'orders': 3, 'items': 80})['ok'])
 
@@ -49,6 +92,16 @@ class ValidateTests(unittest.TestCase):
         result = self.check(reads_then={'orders': 3, 'items': 80})
         self.assertEqual([e['label'] for e in result['expectations']], ['Pedidos', 'Itens a expedir'])
         self.assertEqual([r['label'] for r in result['steps'][2]['reads']], ['Pedidos', 'Itens a expedir'])
+
+    def test_a_promise_in_the_text_that_no_value_covers_fails(self):
+        scenario = {'text': 'Dado a\nQuando b\nEntão vejo 3 pedidos, 80 itens e 7 caixas'}
+        problems = validate.check_expectations(scenario, {'steps': [{}, {}, {'reads': {'orders': 3, 'items': 80}}]}, VOCABULARY)[1]
+        self.assertIn('7 caixas', str(problems))
+
+    def test_a_value_promised_twice_with_different_numbers_fails(self):
+        scenario = {'text': 'Dado a\nQuando b\nEntão vejo 3 pedidos\nE vejo 9 pedidos'}
+        problems = validate.check_expectations(scenario, {'steps': [{}, {}, {'reads': {'orders': 3}}, {'reads': {'orders': 9}}]}, VOCABULARY)[1]
+        self.assertIn('dois valores diferentes', str(problems))
 
     def test_wrong_read_value_fails(self):
         result = self.check(reads_then={'orders': 4, 'items': 80})
@@ -89,9 +142,9 @@ class ValidateTests(unittest.TestCase):
             self.assertFalse(result['ok'])
 
 
-def results(ok=True, installer=True, missing=(), allow=True, problems=()):
+def results(ok=True, installer=True, missing=(), allowed=(), problems=(), orphans=()):
     return {'results': [{'id': 'A', 'title': 'a', 'ok': ok, 'steps': [], 'problems': []}], 'installer': {'file': 'x.exe', 'sha256': 'abc'} if installer else None,
-            'missing': list(missing), 'allow_missing': allow, 'problems': list(problems)}
+            'missing': list(missing), 'allowed_missing': list(allowed), 'problems': list(problems), 'orphans': list(orphans)}
 
 
 class VerdictTests(unittest.TestCase):
@@ -107,12 +160,15 @@ class VerdictTests(unittest.TestCase):
     def test_no_installer_record_is_red(self):
         self.assertIn('installer', verdict.verdict(results(installer=False))[1])
 
-    def test_uncovered_scenarios_pass_only_with_allow_missing(self):
-        missing = [{'id': 'B', 'title': 'b'}]
-        self.assertTrue(verdict.verdict(results(missing=missing, allow=True))[0])
-        self.assertFalse(verdict.verdict(results(missing=missing, allow=False))[0])
+    def test_an_uncovered_scenario_passes_only_when_its_id_is_on_the_allowed_list(self):
+        missing = [{'id': 'B', 'title': 'b'}, {'id': 'C', 'title': 'c'}]
+        self.assertTrue(verdict.verdict(results(missing=missing, allowed=['B', 'C']))[0])
+        self.assertFalse(verdict.verdict(results(missing=missing, allowed=['B']))[0])
 
-    def test_a_registry_problem_is_red_even_with_allow_missing(self):
+    def test_a_registry_entry_of_a_scenario_that_is_not_essential_any_more_is_red(self):
+        self.assertFalse(verdict.verdict(results(orphans=['MCBDD-9']))[0])
+
+    def test_a_registry_problem_is_red_even_with_the_allowed_list(self):
         self.assertFalse(verdict.verdict(results(problems=[{'id': 'B'}]))[0])
 
 

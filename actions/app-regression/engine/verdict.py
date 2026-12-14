@@ -14,8 +14,11 @@ def verdict(results: dict) -> tuple[bool, str]:
         return False, 'Validate FAILED: no scenario validated'
     if results.get('problems'):
         return False, f'Validate FAILED: scenarios with problems {[p["id"] for p in results["problems"]]}'
-    if results['missing'] and not results['allow_missing']:
-        return False, f'Validate FAILED: {len(results["missing"])} essential scenarios have no test and allow-missing is false'
+    unaccepted = [m['id'] for m in results['missing'] if m['id'] not in results['allowed_missing']]
+    if unaccepted:
+        return False, f'Validate FAILED: essential scenarios without a test that are not on the allowed-missing list: {unaccepted}'
+    if results.get('orphans'):
+        return False, f'Validate FAILED: registry entries of scenarios that are not essential any more: {results["orphans"]}'
     return True, f'Validate passed: {len(results["results"])} scenarios'
 
 

@@ -24,47 +24,70 @@ def lines(text: str) -> list[tuple[str, str, str]]:
     return result
 
 
-def line_expectations(effective: str, text: str, vocabulary: dict) -> list[tuple[str, object]]:
+GLUE = {'e', 'a', 'o', 'os', 'as', 'de', 'do', 'da', 'um', 'uma', 'com', 'no', 'na', 'nos', 'nas', 'em', 'que'}  # words that promise nothing
+
+
+def line_expectations(effective: str, text: str, vocabulary: dict) -> tuple[list[tuple[str, object]], str]:
+    """(promised values, the text of the line that no value accounts for). Only an Então line has to be accounted for entirely."""
     found: list[tuple[str, object]] = []
-    period = re.search(rf'({DATE}) a ({DATE})', text)
+    rest = text
+    period = re.search(rf'({DATE}) a ({DATE})', rest)
     if period:
         found += [('date_start', period.group(1)), ('date_end', period.group(2))]
+        rest = rest.replace(period.group(0), ' ')
     if effective != 'Então':
-        return found
+        return found, ''
+    flagged: list[tuple[int, str]] = []
+    for phrase, key in sorted(vocabulary.get('flags', []), key=lambda f: -len(f[0])):  # a flag is a whole phrase: "é 2" is not "é 25"
+        pattern = rf'(?<!\w){re.escape(phrase)}(?!\w)'
+        match = re.search(pattern, rest)
+        if match:
+            flagged.append((match.start(), key))
+            rest = re.sub(pattern, lambda m: ' ' * len(m.group(0)), rest)  # same length, so the other phrases keep their place
+    found += [(key, True) for _, key in sorted(flagged)]
     counts = vocabulary.get('counts', {})  # noun prefix (singular or plural) -> key
-    for number, noun in re.findall(r'(\d+) (\w+)', text):
-        key = next((key for prefix, key in counts.items() if noun.startswith(prefix)), None)
+
+    def count(match: re.Match) -> str:
+        key = next((key for prefix, key in counts.items() if match.group(2).startswith(prefix)), None)
         if key:
-            found.append((key, int(number)))
-    total = re.search(r'total geral é (\d+)', text)
-    if total:
-        found.append(('total', int(total.group(1))))
-    table = re.search(r'tabela mostra (.+)$', text)
+            found.append((key, int(match.group(1))))
+        return ' ' if key else match.group(0)
+
+    table = re.search(r'tabela mostra (.+)$', rest)
     if table:
         for part in re.split(r',| e ', table.group(1)):
             name, number = re.fullmatch(r'\s*(.+?)\s+(\d+)\s*', part).groups()
             found.append((f'product:{name}', int(number)))
-    for phrase, key in vocabulary.get('flags', []):
-        if phrase in text:
-            found.append((key, True))
-    return found
+        rest = rest.replace(table.group(0), ' ')
+    total = re.search(r'total geral é (\d+)', rest)
+    if total:
+        found.append(('total', int(total.group(1))))
+        rest = rest.replace(total.group(0), ' ')
+    rest = re.sub(r'(\d+) (\w+)', count, rest)
+    glue = GLUE | {g.lower() for g in vocabulary.get('glue', [])}
+    return found, ' '.join(w for w in re.findall(r'\w+', rest) if w.lower() not in glue)
 
 
 def parse(text: str, vocabulary: dict | None = None) -> dict:
-    """{'lines': [...], 'expectations': [{key, value, line}], 'unparsed': [line index of Então lines with no value]}."""
+    """{'lines', 'expectations': [{key, value, line}], 'unparsed': [Então lines with no value], 'leftover': {line: text no value accounts for},
+    'conflicts': [keys promised with two different values]}."""
     vocabulary = vocabulary or {}
     parsed = lines(text)
-    expectations, unparsed, seen = [], [], set()
+    expectations, unparsed, leftover, conflicts, seen = [], [], {}, [], {}
     for index, (_keyword, effective, rest) in enumerate(parsed):
-        values = line_expectations(effective, rest, vocabulary)
+        values, extra = line_expectations(effective, rest, vocabulary)
         for key, value in values:
             if key not in seen:
-                seen.add(key)
+                seen[key] = value
                 expectations.append({'key': key, 'value': value, 'line': index})
+            elif seen[key] != value and key not in conflicts:
+                conflicts.append(key)
         if effective == 'Então' and not values:
             unparsed.append(index)
+        if extra:
+            leftover[index] = extra
     return {'lines': [{'keyword': k, 'effective': e, 'text': t} for k, e, t in parsed],
-            'expectations': expectations, 'unparsed': unparsed}
+            'expectations': expectations, 'unparsed': unparsed, 'leftover': leftover, 'conflicts': conflicts}
 
 
 def label(key: str, vocabulary: dict | None = None) -> str:

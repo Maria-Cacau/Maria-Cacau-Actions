@@ -62,7 +62,11 @@ def accept_job(env: dict) -> int:
         print(f'::error::{env.get("HEAD_REF", "")!r} is not a release branch: run this workflow on the release branch whose pull request is under review')
         return 1
     ids = env.get('IDS', '').replace(',', ' ').split()
-    done = accept.accept(pathlib.Path(env['RUN_DIR']), pathlib.Path(env['TESTS_DIR']) / 'references', ids)
+    try:
+        done = accept.accept(pathlib.Path(env['RUN_DIR']), pathlib.Path(env['TESTS_DIR']) / 'references', ids)
+    except accept.AcceptError as error:
+        print(f'::error::{error}')
+        return 1
     print(f'accepted {len(done)} scenarios: {", ".join(done)}' if done else '::error::no scenario folder to accept in the run artifact')
     return 0 if done else 1
 

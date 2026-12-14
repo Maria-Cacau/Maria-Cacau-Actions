@@ -149,22 +149,37 @@ class App:
         r = self.find(auto_id).rectangle()
         return [r.left - left, r.top - top, r.right - left, r.bottom - top]
 
+    def owned_windows(self) -> list:
+        """Windows that belong to the main window (the app's own dialogs and the Windows file dialogs are children of it in UI
+        Automation) plus every other top-level window of the process."""
+        others = [top for top in Desktop(backend='uia').windows() if top.element_info.process_id == self.pid and top.handle != self.window.handle]
+        return others + self.window.descendants(control_type='Window')
+
     def dialogs(self) -> list[str]:
-        """Texts of every other top-level window of the app process (modal dialogs are separate windows)."""
+        """Text of every open dialog: its title, then the texts of its controls."""
         found = []
-        for top in Desktop(backend='uia').windows():
-            if top.element_info.process_id == self.pid and top.handle != self.window.handle:
-                found.append(' | '.join(filter(None, [top.window_text()] + [e.window_text() for e in top.descendants()])))
+        for dialog in self.owned_windows():
+            texts = [e.window_text() for e in dialog.descendants()]
+            found.append(' | '.join(filter(None, [dialog.window_text()] + texts[:40])))
         return found
 
     def close_dialogs(self) -> None:
-        """Closes every other top-level window of the app process, so a dialog a scenario left open does not reach the next one."""
-        for top in Desktop(backend='uia').windows():
-            if top.element_info.process_id == self.pid and top.handle != self.window.handle:
+        """Closes every open dialog, so one a scenario left open does not reach the next."""
+        for _ in range(3):
+            windows = self.owned_windows()
+            if not windows:
+                return
+            for dialog in windows:
                 try:
-                    top.close()
+                    dialog.close()
                 except Exception:
                     pass
+            try:
+                user32.SetForegroundWindow(self.window.handle)
+                keyboard.send_keys('{ESC}')
+            except Exception:
+                pass
+            time.sleep(0.5)
 
     def read_date(self, auto_id: str) -> str:
         """The date a date field shows. The cheap reading (window text) is tried first; the slow ones

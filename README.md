@@ -968,12 +968,41 @@ O `ui-snapshot-accept.yml`, o `release.yml`, o `dev-release.yml`, o `wiki-sync.y
 ### Site de documentação no GitHub Pages
 
 No PR, `site: true` no `pr.yml` monta o site. Para publicar, o `release.yml` do módulo ganha um job
-depois da release:
+depois da release. O recomendado é o job no próprio `release.yml`, com a action `module-site-publish`:
+o grafo mostra um card só, `deploy / site`, com o endereço publicado (ao lado do `deploy / package`,
+do PyPI):
+
+```yaml
+  site:
+    name: deploy / site
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: windows-2025
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page-url }}
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+      pages: write
+      id-token: write
+    steps:
+      - id: site
+        uses: Maria-Cacau/Maria-Cacau-Actions/actions/module-site-publish@v2
+        with:
+          tag: ${{ needs.release.outputs.tag }}
+```
+
+Num job só, o build roda com as permissões do Pages e um deploy que falha refaz o build. O workflow
+`module-site-publish.yml` continua existindo (um job só, com os mesmos valores) para quem aceita o nome
+aninhado no grafo:
 
 ```yaml
   site:
     needs: release
-    if: needs.release.outputs.released == 'true'
     permissions:
       contents: read
       pull-requests: read
@@ -987,7 +1016,7 @@ depois da release:
 
 - Monta a partir da tag da release e espera o `wiki-sync` daquele merge, para os textos não saírem antigos
 - Nunca liga o Pages. Antes do primeiro uso, o dono liga em Settings → Pages → Source: GitHub Actions;
-  enquanto está desligado, o job falha e diz isso
+  enquanto está desligado, o passo de checagem falha e diz isso
 
 ### O que o consumidor apaga
 
@@ -1664,7 +1693,7 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/module-site-publish.yml">module-site-publish</a></td>
-    <td>Publica o site de documentação de um módulo no GitHub Pages depois da release, a partir da tag e com a wiki já sincronizada. Nunca liga o Pages. Ver <a href="#site-de-documentação-no-github-pages">Site de documentação</a>.</td>
+    <td>Publica o site de documentação de um módulo no GitHub Pages depois da release, a partir da tag e com a wiki já sincronizada, num job só (a action <a href="actions/module-site-publish/action.yml">module-site-publish</a> faz o mesmo nos passos do job do chamador). Nunca liga o Pages. Ver <a href="#site-de-documentação-no-github-pages">Site de documentação</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/app-pipeline.yml">app-pipeline</a></td>

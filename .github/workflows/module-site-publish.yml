@@ -1,8 +1,8 @@
 name: module-site-publish
 
 # Publishes a module's documentation site on GitHub Pages after a release: builds it from the release
-# tag, once the wiki of that merge is published. It never enables Pages: while it is off, the first
-# job fails and says what to turn on.
+# tag, once the wiki of that merge is published. It never enables Pages: while it is off, the check
+# step fails and says what to turn on.
 
 on:
   workflow_call:
@@ -24,20 +24,25 @@ permissions: {}
 
 jobs:
   site:
+    if: inputs.released == 'true'
+    # Same runner as the snapshots, so the images the site draws use the same fonts.
+    runs-on: windows-2025
     permissions:
       contents: read
       pull-requests: read
       pages: write
       id-token: write
-    uses: Kings-Platform/KingsActions/.github/workflows/site-publish.yml@v2
-    with:
-      released: ${{ inputs.released }}
-      tag: ${{ inputs.tag }}
-      # The same values as the Site job of module-pipeline.
-      # Same runner as the snapshots, so the images the site draws use the same fonts.
-      runs-on: windows-2025
-      install: -e ".[docs]"
-      command: python -m docs_site
-      site-dir: build/docs-site/site
-      qt: true
-      wiki: true
+    # Deployments of one site go in order: a later merge must not be overtaken by an earlier one.
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page-url }}
+    outputs:
+      page-url: ${{ steps.site.outputs.page-url }}
+    steps:
+      - id: site
+        uses: Maria-Cacau/Maria-Cacau-Actions/actions/module-site-publish@v2
+        with:
+          tag: ${{ inputs.tag }}

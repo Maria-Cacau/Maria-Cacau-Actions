@@ -19,6 +19,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 - [Pipeline de PR: módulo Python](#pipeline-de-pr-módulo-python)
 - [Pipeline de PR: app](#pipeline-de-pr-app)
 - [Wiki publicada no merge](#wiki-publicada-no-merge)
+- [Regressão do app (release)](#regressão-do-app-release)
 - [Testes de UI (snapshots)](#testes-de-ui-snapshots)
 - [Instalador do app](#instalador-do-app)
 - [Escrita como Kings Actions Bot](#escrita-como-kings-actions-bot)
@@ -1424,6 +1425,105 @@ jobs:
     secrets:
       actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
 ```
+
+## Regressão do app (release)
+
+O `app-regression` roda a regressão de um PR de release do app: dirige o app **instalado** pelos cenários
+essenciais do Notion, valida a evidência e pede a aprovação de uma pessoa. O motor (ler cenários, dirigir,
+evidência, comparar, relatório, veredito) fica em [`actions/app-regression/`](actions/app-regression/action.yml),
+com os testes em `tests/app-regression/`. O repo do app só traz o que é dele (cenários, registro, vocabulário,
+referências) em `tests/regression/`.
+
+```
+Scenarios -> Build -> Regression -> Validate -> Approval -> Result
+```
+
+| Job | O que faz |
+|---|---|
+| `Scenarios` | Só a head `release/X.Y.Z` trabalha (as outras terminam com o `Result` verde de imediato). Espera o check `pipeline / Result` do SHA (limitado; falha dizendo o motivo), lê os cenários **ao vivo** do Notion (sem cópia: base não compartilhada com a integração falha com essa mensagem) e confere o registro |
+| `Build` | O [`installer-check`](https://github.com/Kings-Platform/KingsActions) do KingsActions: compila, empacota e testa o instalador real (cobre o que seria um job `Installer` separado) e entrega o `.exe` como artefato `installer` |
+| `Regression` | Windows: confere o sha256 do instalador, instala e dirige o app. Grava PNG por passo (sem marcas), um GIF por cenário (anel em cada clique por meio segundo e o passo atual numa barra abaixo) e `installer.json` |
+| `Validate` | Valores esperados × lidos, imagens × referências, diálogos inesperados; gera `results.json` (dados), `report.html` (modelo em `engine/report-template/`, trocável sem mexer no motor) e `SHA256SUMS`; sobe `evidencias-<versão>` e dá o veredito |
+| `Approval` | Environment `release-evidence` do repo chamador; só roda se o `Validate` passou. Nada no código aprova: quem aprova é uma pessoa do environment |
+| `Result` | O único check a exigir: verde se não é release ou se tudo passou |
+
+Uma regressão por branch: um push novo cancela a anterior (inclusive uma esperando aprovação).
+
+### Como o repo do app chama
+
+```yaml
+# Maria-Cacau-App/.github/workflows/regression.yml
+name: regression
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  regression:
+    permissions:
+      contents: read
+      checks: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-regression.yml@v2
+    with:
+      app-id: D68E7972-373F-4899-9F20-06DF1460B5F2
+      # Enquanto os cenários essenciais não têm teste, os sem teste são listados no relatório mas não reprovam.
+      allow-missing: true
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+```
+
+Inputs: `app-id` (obrigatório), `include-package-data`, `app-name`, `tests-dir` (`tests/regression`), `allow-missing` (`false`),
+`release-prefix` (`release/`), `premerge-check` (`pipeline / Result`), `premerge-timeout-minutes` (45), `approval-environment`
+(`release-evidence`), `notion-data-source`. O repo chamador precisa do environment com os revisores.
+
+### O que o repo do app guarda em `tests/regression/`
+
+| Arquivo | Para quê |
+|---|---|
+| `scenarios/*.py` | Um arquivo por cenário, com a função `test_*` |
+| `registry.json` | `id` do cenário → `{test, hash}`; o hash é o do texto no Notion (o resumo do job `Scenarios` imprime a linha pronta de cada cenário sem teste) |
+| `vocabulary.json` | `counts` (substantivo → chave), `flags` (frase → chave) e `labels` (chave → nome na tela, ex.: `orders` → `Pedidos`) |
+| `states.py` | `STATES`: estados de início (além de `launch`) e a função que leva o app aberto até eles |
+| `references/<id>/NN.png` | Imagens aceitas; saem de uma execução do CI (`python actions/app-regression/engine/cli.py accept <pasta do artefato regression> tests/regression/references [ids]`) e são revisadas no PR |
+
+```python
+# tests/regression/scenarios/mcbdd_2.py: um cenário = um arquivo + uma linha no registry.json
+from regression_api import scenario
+from screens import cards, open_products, query, set_period
+
+
+@scenario(start='products-empty')   # 'launch' = app recém-aberto; changes_settings=True = reinicia o app depois
+def test_query_by_click_updates_cards(ctx):
+    start, end = ctx.value('date_start'), ctx.value('date_end')   # vêm do texto do cenário
+    ctx.step(lambda a: (open_products(a), set_period(a, start, end))[1])   # um ctx.step por linha Dado/Quando/Então
+    ctx.step(query)
+    ctx.step(cards)   # o que o passo devolve é comparado com o valor esperado do texto
+```
+
+Cada `ctx.step` devolve o que leu pela UI Automation, com a chave do valor esperado (`orders`, `product:Bombom`...). Um
+valor prometido que nenhum passo lê reprova. Os cliques usam `app.click(id)` (é o que desenha o anel no GIF).
+
+**Reaproveitar o app aberto:** cenários que começam do mesmo estado declarado (`start='products-empty'`) não reabrem o
+app: o motor chama a função de `STATES`. O app reabre quando o cenário pede `launch`, quando o anterior falhou ou
+declarou `changes_settings=True`, ou quando o reset falha.
+
+**Evidência:** o artefato `evidencias-<versão>` traz `report.html`, `results.json`, os GIFs, as imagens, `installer.json`
+(arquivo, versão, sha256, artefato e run do instalador testado) e `SHA256SUMS`, para a `main` publicar exatamente aquele arquivo.
+
+### Contrato que o `installer-check` precisa cumprir
+
+O `Build` usa o `installer-check` como está hoje mais o que ele ainda não expõe (sem isso o job `Build` não roda):
+
+| | Nome | O que é |
+|---|---|---|
+| input | `installer-artifact` | Nome do artefato em que subir o `.exe` do instalador (`inno-setup.installer-path`); vazio = não sobe |
+| output | `installer-sha256` | sha256 desse arquivo |
+| output | `installer-name` | Nome do arquivo |
+
+O artefato precisa durar até a `main` publicar (input `retention-days`, se o padrão de 90 dias não servir).
 
 ## Testes de UI (snapshots)
 

@@ -1,0 +1,348 @@
+{
+ "source": "notion-api",
+ "scenarios": [
+  {
+   "id": "MCBDD-1",
+   "title": "O app abre autenticado, com Produtos vazio",
+   "text": "Dado que existe uma credencial salva e uma planilha conectada\nQuando abro o app\nEntão a janela aparece autenticada, com a planilha ativa\nE Produtos está no estado vazio",
+   "text_hash": "sha256:c138cdbeb74b34fd54a6d0f2df727f89d04bfe57c2caaadc5ffec4522a570bc7",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-2",
+   "title": "Consultar um período mostra os totais nos cards",
+   "text": "Dado que estou em Produtos, com o período de 07/12/2026 a 13/12/2026\nQuando clico em Consultar\nEntão os cards mostram 3 pedidos, 80 itens e 3 produtos",
+   "text_hash": "sha256:bfc132499ba7b9b7d33943daf38b2287bfd2c8a62942ae1fd66627f82b208128",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-3",
+   "title": "Soma o mesmo produto de pedidos diferentes",
+   "text": "Dado que pedidos diferentes do período têm Pirulito (20 e 5) e Trufa (10 e 15)\nQuando consulto de 07/12/2026 a 13/12/2026\nEntão a tabela mostra Bombom 30, Pirulito 25 e Trufa 25\nE o total geral é 80",
+   "text_hash": "sha256:b058570c17b40b330c65fbd823b1678b0e19dc34f30199ca0c3b2bbf28ce1960",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-4",
+   "title": "Inclui os pedidos do primeiro e do último dia do período",
+   "text": "Dado que há pedidos em 07, 08 e 15/12/2026\nQuando consulto de 08/12/2026 a 15/12/2026\nEntão vejo 3 pedidos, 62 itens e 4 produtos\nE o pedido de 07/12 fica de fora",
+   "text_hash": "sha256:8acacfc4321ccaff2e5785406cf5ca9b9c7f858a5c6e7d78b17f6569cb856d31",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-5",
+   "title": "Soma os itens de \"Outro Espec.\" aos produtos do pedido",
+   "text": "Dado que um pedido com Pirulito 20 e Trufa 10 tem \"5 Trufa // 3 Pirulito\" em Outro Espec.\nQuando consulto o dia desse pedido\nEntão vejo Pirulito 23 e Trufa 15",
+   "text_hash": "sha256:bc7b19818ee30dd271300b945e6c3d4fe29e336d152f04bb6b9d6b5dc851b2d9",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-6",
+   "title": "Soma o mesmo produto escrito com maiúsculas diferentes",
+   "text": "Dado que um pedido tem 5 Brownie e outro tem 3 brownie\nQuando consulto o período dos dois\nEntão vejo uma linha só, com 8",
+   "text_hash": "sha256:359ed63d7bb70e5b4f7f58a2eb505f11e90e6bbf2a79b0f299a21c61d0e728c0",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-11",
+   "title": "Por Dia agrupa os produtos por data de entrega",
+   "text": "Dado que consultei de 07/12/2026 a 13/12/2026\nQuando abro a aba Por Dia\nEntão 07/12 mostra 1 pedido e 30 itens\nE 08/12 mostra 2 pedidos e 50 itens",
+   "text_hash": "sha256:62a4062a2826ba2ab5bd22ba0f196f0a1a3c34f7f05cf1f568455851c20d69de",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-12",
+   "title": "Por Pedido mostra cada pedido com seus produtos",
+   "text": "Dado que consultei de 07/12/2026 a 13/12/2026\nQuando abro a aba Por Pedido\nEntão vejo os pedidos 90001,0, 90002,0 e 90003,0, com tipo de entrega e telefone",
+   "text_hash": "sha256:745a44f5d8763cb03080a9cfc9b9a4741ad14462b78cdbc22d403dce6567934b",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-14",
+   "title": "Copiar coloca o relatório na área de transferência",
+   "text": "Dado que consultei de 07/12/2026 a 13/12/2026\nQuando clico em Copiar\nEntão o texto copiado traz o período, os totais e os produtos",
+   "text_hash": "sha256:a9c2d90f89688a2f2f4d101cd165a82c316135996b5e99564395af176b6ce917",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-15",
+   "title": "Salvar grava o relatório no arquivo escolhido",
+   "text": "Dado que consultei de 07/12/2026 a 13/12/2026\nQuando clico em Salvar e escolho um arquivo\nEntão o arquivo é criado com o mesmo texto do Copiar",
+   "text_hash": "sha256:68c2c5f71bc0f41ffe2bc7b96e2223643e0c5a50a3606139432df82654d41b73",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-22",
+   "title": "Cards, tabela e abas mostram o mesmo total",
+   "text": "Dado que consultei de 07/12/2026 a 13/12/2026\nQuando abro as abas Por Dia e Por Pedido\nEntão os itens somam 80 nos cards, na tabela e nas duas abas\nE os pedidos são 3 no card, em Por Dia e em Por Pedido",
+   "text_hash": "sha256:5c34ac35a276295db3e6cca787972c7d45f75dbb6c8ee665c0b49adba549db9b",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-24",
+   "title": "Mostra a quantidade de pedidos por tipo de entrega",
+   "text": "Dado que 11/01/2027 tem 2 pedidos de Retirada, 1 de Motoboy e 2 de Sedex\nQuando consulto 11/01/2027\nEntão o gráfico mostra Retirada 2, Sedex 2 e Motoboy 1\nE o total de entregas é 5",
+   "text_hash": "sha256:8c413c1b2bbd4c540bab2e9ebf45849ad5c280e4a01907f3642446a0d752fd60",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-25",
+   "title": "Só entra o dia consultado",
+   "text": "Dado que há pedidos em 07, 08 e 15/12/2026\nQuando consulto 08/12/2026\nEntão vejo 2 entregas, uma de Motoboy e uma de Correio",
+   "text_hash": "sha256:64fbaa3b474594e366317ed72f85967c8404f588a4339db829f700e8e58a7bea",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-26",
+   "title": "Pendência é só quando falta pagar mais que zero",
+   "text": "Dado que em 11/01/2027 faltam R$ 80,00, R$ 0,01, R$ 0,00 e um pagou R$ 20,00 a mais\nQuando consulto 11/01/2027\nEntão vejo 2 pendências: a de R$ 80,00 e a de R$ 0,01",
+   "text_hash": "sha256:78fa3b573f43e14b1024dd937f10501849ef620bfb4a89f20aa5df63821739f4",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-27",
+   "title": "Pendência mostra pedido, cliente, entrega, telefone e valor",
+   "text": "Dado que o pedido 90002,0 tem R$ 50,00 a pagar\nQuando consulto 08/12/2026\nEntão vejo 90002,0, Cliente Dois, Motoboy, 11 90000-0002 e R$ 50,00",
+   "text_hash": "sha256:32113991de97df376cce0c15e6075143c1e916eefdb617f1ad4dee70f2b0997e",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-28",
+   "title": "Pedido pendente também conta no total de entregas",
+   "text": "Dado que em 08/12/2026 há 2 pedidos, 1 deles pendente\nQuando consulto 08/12/2026\nEntão o total de entregas é 2\nE os pagamentos pendentes são 1",
+   "text_hash": "sha256:becc8a4c3ff2d42e740d8c79d096acf564228a052401ed9b9bde1bd66e5d9a17",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-29",
+   "title": "Cards, gráfico e tabela concordam",
+   "text": "Dado que escolhi 11/01/2027\nQuando clico em Consultar\nEntão a soma do gráfico é igual ao total de entregas\nE os pendentes do card são as linhas da tabela\nE os tipos do card são as barras do gráfico",
+   "text_hash": "sha256:6dbb8c6c2a07e91250eb2557612d16099fb388a35ee5c48109521fcf462b139c",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-30",
+   "title": "Dia sem pendências mostra \"Sem nenhuma pendência\"",
+   "text": "Dado que em 07/12/2026 tudo está pago\nQuando consulto 07/12/2026\nEntão vejo \"Sem nenhuma pendência\" no lugar da tabela\nE o total de entregas é 1",
+   "text_hash": "sha256:a198baf813a4ff92a4a4e8cb30eab62309af402db060999fa8516f437d64e8e9",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-39",
+   "title": "Copiar coloca o relatório na área de transferência",
+   "text": "Dado que consultei 08/12/2026\nQuando clico em Copiar\nEntão o texto traz o dia, a quantidade por tipo e a pendência com o telefone",
+   "text_hash": "sha256:5a3d0a2e7548e30addfb4576e505774ac5283c533c99f7e553df8a817f5d46d8",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-43",
+   "title": "Primeira configuração deixa o app pronto",
+   "text": "Dado que o app está sem certificado e sem planilha\nQuando seleciono o arquivo do certificado da loja\nE conecto a planilha \"Outra planilha\"\nEntão o certificado aparece como Configurado, com a conta e o nome do arquivo\nE \"Outra planilha\" está em uso na tabela e na barra de status\nE a consulta de Produtos funciona e traz pedidos",
+   "text_hash": "sha256:a3d134a01cdac87809521a3f6382d1eaf17dd838e071f15d871087338e00a5ea",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-44",
+   "title": "Usar outra planilha troca a marcação",
+   "text": "Dado que a loja tem \"Planilha de teste\" em uso e \"Outra planilha\" salva\nQuando clico em Usar na \"Planilha de teste\"\nEntão só ela fica marcada como \"Em uso\", com o botão Usar desativado\nE a barra de status mostra \"Planilha de teste\"",
+   "text_hash": "sha256:594e317937268fec767a2d475355bf5a0ec7bc59e67081514577795065b4c021",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-48",
+   "title": "Remover a planilha em uso deixa o app sem planilha",
+   "text": "Dado que \"Outra planilha\" está em uso e \"Planilha de teste\" também está salva\nQuando removo \"Outra planilha\" e confirmo\nEntão só a \"Planilha de teste\" fica na tabela, sem marca de em uso\nE a barra de status mostra \"Nenhuma planilha selecionada\"",
+   "text_hash": "sha256:770c6fa94a3714f88b4d2dac24dec444c25b137b8a8dfcdef88d3ef2b837d33c",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-49",
+   "title": "Fechar e abrir o app mantém tudo",
+   "text": "Dado que a loja tem o certificado, duas planilhas salvas e a \"Planilha de teste\" em uso\nQuando fecho e abro o app\nEntão o certificado, as duas planilhas e a \"Planilha de teste\" em uso continuam iguais",
+   "text_hash": "sha256:33828e298b8ee3bef29eb787332b41d0232b72677e90dcffb9b36092f07851ba",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-50",
+   "title": "Conectar uma planilha nova faz dela a em uso",
+   "text": "Dado que a \"Planilha de teste\" está em uso\nQuando conecto a planilha \"Outra planilha\" com o link dela\nEntão \"Outra planilha\" fica em uso e a barra de status mostra o nome dela\nE o formulário de conectar fecha",
+   "text_hash": "sha256:b22acb935da01c24df8f55efb41e13957b3ca6340685ae76e1ea09db2b79ebd3",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-52",
+   "title": "Link inválido ou nome vazio mostram o erro no campo",
+   "text": "Dado que abri o formulário de conectar\nQuando salvo com o texto \"not a spreadsheet link\" no lugar do link\nE depois salvo com um link válido e o nome vazio\nEntão o erro aparece no campo do link e depois no campo do nome\nE o formulário continua aberto e nada é salvo",
+   "text_hash": "sha256:f7e8aa1a9a068900417f30489e689f64a6ba7b1e5aac332fe8dd124d838437b1",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-59",
+   "title": "Arquivo que não é certificado mostra erro e mantém o anterior",
+   "text": "Dado que o certificado \"valid.json\" está configurado\nQuando seleciono um arquivo que não é um certificado\nEntão aparece o erro \"Dados inválidos. Confirme se o arquivo está correto e tente novamente.\"\nE o certificado \"valid.json\" continua configurado",
+   "text_hash": "sha256:0cd52584b6a56a987f9e7a3c11538f405405f8f0ac25b06f3207e0ce2e8c60f2",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-62",
+   "title": "Enviar um pedido pago e completo",
+   "text": "Dado que o pedido 91001,0 foi pago hoje e tem telefone, e-mail, nome, CEP e cidade\nQuando busco o pedido e clico em Enviar para a Meta\nEntão a situação mostra \"Enviado para a Meta\" com a data de hoje e o botão Enviar some\nE a Meta recebe um envio",
+   "text_hash": "sha256:256fb9c6da8018d45d882118a091568db82895afabe4f1bf1c501ca62948ec59",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-63",
+   "title": "Pedido já enviado mostra a data e não envia de novo",
+   "text": "Dado que o pedido 91002,0 foi enviado em 05/12/2026\nQuando busco o pedido 91002,0\nEntão a situação mostra \"Já enviado para a Meta em 05/12/2026\" e o botão Enviar fica desativado",
+   "text_hash": "sha256:f67ce7c9bf7fc2045872c3c6692a3de8c5ad5df9074b93c8c224e74c30687003",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-64",
+   "title": "O 7º dia depois do pagamento ainda vale, o 8º não",
+   "text": "Dado que o pedido 91003,0 foi pago há 7 dias e o 91004,0 há 8 dias\nQuando busco o 91003,0 e depois o 91004,0\nEntão o 91003,0 está \"Pronto para enviar\"\nE o 91004,0 mostra \"Fora do prazo da Meta\" com a data do pagamento e o limite de 7 dias, e Enviar fica desativado",
+   "text_hash": "sha256:ccf116575993f864ca9f11d27728d7cbb5a6aa13271591927ed0bb089aa68368",
+   "last_edited": "2026-12-14T04:33:00.000Z"
+  },
+  {
+   "id": "MCBDD-65",
+   "title": "Pedido sem data do 1º pagamento não pode ser enviado",
+   "text": "Dado que o pedido 91005,0 ainda não tem data do 1º pagamento\nQuando busco o pedido 91005,0\nEntão a situação mostra \"Sem data do 1º pagamento — não é possível enviar\" e Enviar fica desativado",
+   "text_hash": "sha256:6bf9f58986a4ad0ddaf34e46583974160d38237219e5787ba8c900f735c13540",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-66",
+   "title": "É preciso ter telefone ou e-mail",
+   "text": "Dado que o pedido 91006,0 não tem telefone nem e-mail, o 91007,0 só tem telefone e o 91008,0 só tem e-mail\nQuando busco os três, um por vez\nEntão o 91006,0 mostra \"Sem telefone e sem e-mail — não é possível enviar\" e Enviar fica desativado\nE o 91007,0 e o 91008,0 podem ser enviados",
+   "text_hash": "sha256:36fe623a897c66d0e8c35b714ace4c116d149a9adbb3e112e18f180beb994085",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-67",
+   "title": "Duplo clique em Enviar manda o pedido uma vez só",
+   "text": "Dado que busquei o pedido 91001,0, pronto para enviar\nQuando clico duas vezes seguidas em Enviar\nEntão a Meta recebe o pedido uma vez só e a situação mostra a data do envio",
+   "text_hash": "sha256:eb1a9a02fc43ec3b3b547275c4cc6d842ac9e9e7e567ab878f41797ef45d177e",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-68",
+   "title": "Meta fora do ar mostra o motivo e o pedido continua podendo ser enviado",
+   "text": "Dado que busquei o pedido 91001,0 e a Meta está fora do ar\nQuando clico em Enviar e depois busco o pedido de novo\nEntão a situação mostra \"Não foi possível enviar\" com o motivo\nE na nova busca o pedido está \"Pronto para enviar\" e Enviar está ativo",
+   "text_hash": "sha256:1e77a8ec6eded394b28ae0962631064fa0108e3c32ad12fa36d55eb924cbdd71",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-70",
+   "title": "Pedido recusado pela Meta não aparece como já enviado",
+   "text": "Dado que busquei o pedido 91001,0 e a Meta vai recusá-lo\nQuando clico em Enviar e depois busco o pedido de novo\nEntão o envio mostra \"Não foi possível enviar\" com o motivo\nE na nova busca a situação mostra \"A Meta recusou este pedido\" e Enviar fica desativado",
+   "text_hash": "sha256:f5a12962541a4ef9b796d3ee8adde878f258b60c960eaebd059f3a7d8f6f571c",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-74",
+   "title": "Pedido com valor zerado deixa buscar, mas o envio é recusado",
+   "text": "Dado que o pedido 91009,0 tem valor total zerado\nQuando busco o pedido e clico em Enviar\nEntão a busca mostra o pedido com Enviar ativo\nE o envio mostra \"Valor total zerado — pedido provavelmente cancelado\" e nada vai para a Meta",
+   "text_hash": "sha256:e7ea5b1f7e45652770698dd5714cc37f9015e4580a951185ba70226f9712fdf7",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-76",
+   "title": "Falha na busca esvazia a tela",
+   "text": "Dado que o pedido 91001,0 está na tela e a conexão com a planilha caiu\nQuando busco o pedido 91003,0\nEntão aparece o diálogo \"Erro DS06\" e a tela volta a ficar vazia, sem poder enviar o pedido anterior",
+   "text_hash": "sha256:ef5d2cce75ec0398ee82c464d262fe3ae0249491c540106c7834cf372c72b70b",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-80",
+   "title": "Abrir sem certificado",
+   "text": "Dado que não há certificado guardado\nQuando abro o app e consulto Produtos\nEntão a barra mostra \"Credenciais não configuradas\"\nE a consulta mostra o erro DS18 e a tela continua vazia",
+   "text_hash": "sha256:bcb6271a9793b3ab7a29d8ff9468700c29322148b08047e173f1f97077734af6",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-81",
+   "title": "Abrir com certificado e sem planilha",
+   "text": "Dado que há certificado guardado e nenhuma planilha\nQuando abro o app e consulto Produtos\nEntão a barra mostra \"Nenhuma planilha selecionada\"\nE a consulta mostra o erro DS18 e a tela continua vazia",
+   "text_hash": "sha256:60b87d31c70491a6ceb505a906fa43c5bc87a58aecd27934e4805fccfc63a542",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-82",
+   "title": "Abrir com um certificado guardado que é recusado",
+   "text": "Dado que o certificado guardado é recusado\nQuando abro o app e consulto Produtos\nEntão a janela abre e pode ser usada\nE a consulta mostra o erro DS18 e a tela continua vazia",
+   "text_hash": "sha256:e4357dd2ed7efe39e0cd890b10b3e7bdd7e1be776baa969b7523492b66233bb2",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-83",
+   "title": "Enviar um pedido com dados incompletos",
+   "text": "Dado que o pedido 91007,0 está pago e só tem telefone e primeiro nome\nQuando busco o pedido e clico em Enviar para a Meta\nEntão a situação mostra a data do envio e o botão Enviar some\nE a Meta recebe o pedido uma vez, só com os dados que existem",
+   "text_hash": "sha256:40df5888bd22deceb64f39380cb25a0ab0258f365c9563211c29c7aecc5689d3",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-87",
+   "title": "Versão nova ao abrir mostra o pop-up",
+   "text": "Dado que o app de produção está na 1.4.0 e a 1.5.0 foi publicada\nE que nada foi baixado\nQuando abro o app\nEntão o pop-up mostra a 1.5.0 como nova e a 1.4.0 como atual\nE os botões são Baixar agora e Depois",
+   "text_hash": "sha256:8e71ea3b3a8726a602d84e8ae7fc504d2cd9228e2fc5aa174e0714462b6cad64",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-88",
+   "title": "Baixar não trava o trabalho",
+   "text": "Dado que o app de produção está na 1.4.0 e a 1.5.0 foi publicada\nE que há uma consulta em andamento\nQuando clico em Baixar agora\nE troco de tela durante o download\nEntão o rodapé mostra tamanho, barra e porcentagem crescendo\nE as telas respondem e a consulta termina",
+   "text_hash": "sha256:98b9442739a9400d924a52c0902f9d743aa3e802f00578dabed623a7d0fb60ae",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-89",
+   "title": "Atualizar pela versão pronta no rodapé",
+   "text": "Dado que a 1.5.0 está pronta no rodapé\nQuando clico em \"Versão 1.5.0 pronta — clique para atualizar\"\nEntão aparece \"Instalando a atualização\", sem pedir confirmação\nE o instalador da 1.5.0 é chamado e o app fecha",
+   "text_hash": "sha256:56901b0ecb8091a84ea5f73865f72657b7ba57fde0226a5b8a320bc7bb944cf9",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-90",
+   "title": "Falha de download não quebra o app",
+   "text": "Dado que o download da 1.5.0 está em andamento\nQuando a internet cai no meio\nEntão o rodapé mostra \"Não foi possível baixar a atualização\" com Tentar de novo\nE nada é instalado e as telas continuam funcionando",
+   "text_hash": "sha256:26a6d705647ec68d2571d964bcaadc1c9a92f5c69e2d0430169cfdf46865a9b7",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-91",
+   "title": "Arquivo que não confere nunca é instalado",
+   "text": "Dado que o arquivo publicado não bate com o que a release informa\nQuando o download termina\nEntão aparece \"O arquivo baixado não passou na verificação\" com Tentar de novo\nE o rodapé não oferece atualizar",
+   "text_hash": "sha256:214bb77602757ab0e219bb255460f5b4ab33ee897829151fb8cafe8d67b05c0a",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-92",
+   "title": "Versão já baixada instala sem baixar de novo",
+   "text": "Dado que a 1.5.0 foi baixada e o app foi fechado sem instalar\nQuando abro o app\nE clico em Atualizar agora no pop-up \"Versão pronta para instalar\"\nEntão a instalação começa\nE nenhum download acontece",
+   "text_hash": "sha256:c947c3b3f0e3072dab34a9b013c3f562c684c5619c984e666519209686236386",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-93",
+   "title": "Versão já baixada instala mesmo sem internet",
+   "text": "Dado que a 1.5.0 já foi baixada\nE que o computador está sem internet\nQuando abro o app\nEntão o pop-up \"Versão pronta para instalar\" aparece\nE Atualizar agora começa a instalação\nE nenhum erro de verificação aparece",
+   "text_hash": "sha256:47d04f53b3e107df5f41c63c76a955c6809629dcfafcb92d40c3997d44f931d5",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-94",
+   "title": "Sem internet não avisa nada",
+   "text": "Dado que nada foi baixado\nE que o computador está sem internet\nQuando abro o app\nE clico em Verificar atualizações\nEntão nenhum aviso aparece, nem no rodapé nem em Configurações\nE a última verificação continua com o valor anterior",
+   "text_hash": "sha256:a2bfe12b806bceb5d17f9de225196df06043c21188c0f09188f51207a5d52d49",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  },
+  {
+   "id": "MCBDD-108",
+   "title": "Atualizar espera o que está em andamento",
+   "text": "Dado que a 1.5.0 está pronta\nE que há uma consulta em andamento\nQuando clico em atualizar\nEntão aparece \"Esperando para atualizar\" e nada é instalado\nE quando a consulta termina, a instalação começa sozinha",
+   "text_hash": "sha256:d7b93ac4b23e5daf3505daaeb22242f78e9fefe3f136a8b8c3b3692ea1ddc52f",
+   "last_edited": "2026-12-14T04:32:00.000Z"
+  }
+ ]
+}

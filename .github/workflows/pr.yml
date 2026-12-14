@@ -63,6 +63,15 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         uses: Kings-Platform/KingsActions/actions/shell-unit-test@v2
 
+      # Testes unitários do motor da regressão do app (unittest, pacotes fixados em requirements-linux.txt).
+      - name: Engine unit tests
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: Kings-Platform/KingsActions/actions/python-unit-test@v2
+        with:
+          install: ''
+          requirements: actions/app-regression/engine/requirements-linux.txt
+          tests-dir: tests/app-regression
+
   result:
     name: Result
     needs: [verify, tests]

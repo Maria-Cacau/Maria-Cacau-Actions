@@ -1,0 +1,115 @@
+name: app-regression
+description: >
+  The engine of the app regression: reads the essential scenarios live from Notion, drives the installed
+  Windows app through them, validates the evidence (expected values, images against references), writes the
+  report and decides the verdict. One `command` per job of the app-regression workflow; the app-specific part
+  (scenario tests, registry, vocabulary, references) is read from `tests-dir` of the caller's checkout.
+
+inputs:
+  command:
+    description: "scenarios | resolution | run | validate | verdict | result"
+    required: true
+  tests-dir:
+    description: Folder of the app-specific part in the caller's checkout
+    required: false
+    default: tests/regression
+  requirements:
+    description: "Pinned packages to install before the command: linux, windows or empty for none"
+    required: false
+    default: ''
+  python-version:
+    description: Python version
+    required: false
+    default: '3.13'
+  head-ref:
+    description: Head branch of the pull request (scenarios)
+    required: false
+    default: ''
+  head-sha:
+    description: Head commit of the pull request (scenarios, run, validate)
+    required: false
+    default: ''
+  release-prefix:
+    description: Head branches that start with this prefix are release branches; the rest of the name is the version
+    required: false
+    default: release/
+  premerge-check:
+    description: Name of the check run to wait for on the head commit
+    required: false
+    default: pipeline / Result
+  premerge-timeout-minutes:
+    description: Minutes to wait for that check before failing
+    required: false
+    default: '45'
+  allow-missing:
+    description: "'true' lets essential scenarios without a test pass (they are still listed)"
+    required: false
+    default: 'false'
+  notion-token:
+    description: Token of the Notion integration that can read the scenarios database
+    required: false
+    default: ''
+  notion-data-source:
+    description: Id of the Notion data source (the scenarios database)
+    required: false
+    default: ''
+  github-token:
+    description: Token that reads the check runs of the head commit (checks read)
+    required: false
+    default: ''
+  version:
+    description: App version under test
+    required: false
+    default: ''
+  installer-artifact:
+    description: Name of the artifact that holds the installer
+    required: false
+    default: ''
+  installer-sha256:
+    description: sha256 of the installer the Build job reported
+    required: false
+    default: ''
+  app-name:
+    description: Name of the app, as the installer names its folder and executable
+    required: false
+    default: ''
+  needs:
+    description: "The `needs` context as JSON (result)"
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install the pinned requirements
+      if: inputs.requirements != ''
+      run: python -m pip install -r "$GITHUB_ACTION_PATH/engine/requirements-$PLATFORM.txt"
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.requirements }}
+
+    - name: ${{ inputs.command }}
+      run: python "$GITHUB_ACTION_PATH/engine/cli.py" "$COMMAND"
+      shell: bash
+      env:
+        COMMAND: ${{ inputs.command }}
+        PYTHONUTF8: '1'
+        TESTS_DIR: ${{ inputs.tests-dir }}
+        HEAD_REF: ${{ inputs.head-ref }}
+        HEAD_SHA: ${{ inputs.head-sha }}
+        RELEASE_PREFIX: ${{ inputs.release-prefix }}
+        PREMERGE_CHECK: ${{ inputs.premerge-check }}
+        PREMERGE_TIMEOUT_MINUTES: ${{ inputs.premerge-timeout-minutes }}
+        ALLOW_MISSING: ${{ inputs.allow-missing }}
+        NOTION_TOKEN: ${{ inputs.notion-token }}
+        NOTION_DATA_SOURCE: ${{ inputs.notion-data-source }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        VERSION: ${{ inputs.version }}
+        INSTALLER_ARTIFACT: ${{ inputs.installer-artifact }}
+        INSTALLER_SHA256: ${{ inputs.installer-sha256 }}
+        APP_NAME: ${{ inputs.app-name }}
+        NEEDS: ${{ inputs.needs }}

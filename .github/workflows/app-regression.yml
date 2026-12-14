@@ -1,0 +1,243 @@
+name: app-regression
+
+# The regression of a release pull request, as one graph:
+#   Scenarios -> Build -> Regression -> Validate -> Approval -> Result
+# Scenarios decides the scope (only a release/* head does the work), waits for the pre-merge and reads the
+# scenarios live from Notion. Build is installer-check: it builds, packages and tests the real installer and
+# hands the file over as an artifact (that run also covers what a separate Installer job would check).
+# Regression installs that file and drives the app; Validate judges the evidence; Approval is the environment
+# a person approves after reading the report; Result is the one job to require and is green at once when the
+# pull request is not a release.
+
+on:
+  workflow_call:
+    inputs:
+      app-id:
+        description: Stable GUID that identifies the app to the installer (the same as in the release workflow)
+        required: true
+        type: string
+      include-package-data:
+        description: Packages whose data files go in the .exe, separated by spaces
+        required: false
+        type: string
+        default: tzdata mc_designsystem
+      app-name:
+        description: Name of the app, as the installer names its folder and executable
+        required: false
+        type: string
+        default: MC Consultas
+      tests-dir:
+        description: Folder of the app-specific part (scenario tests, registry, vocabulary, references)
+        required: false
+        type: string
+        default: tests/regression
+      allow-missing:
+        description: "'true' lets essential scenarios without a test pass; the report always lists them"
+        required: false
+        type: boolean
+        default: false
+      release-prefix:
+        description: Head branches that start with this prefix are release branches
+        required: false
+        type: string
+        default: release/
+      premerge-check:
+        description: Name of the check run to wait for on the head commit
+        required: false
+        type: string
+        default: pipeline / Result
+      premerge-timeout-minutes:
+        description: Minutes to wait for the pre-merge before failing
+        required: false
+        type: number
+        default: 45
+      approval-environment:
+        description: Environment, in the calling repository, whose required reviewers approve the evidence
+        required: false
+        type: string
+        default: release-evidence
+      notion-data-source:
+        description: Id of the Notion data source with the test cases
+        required: false
+        type: string
+        default: 4358775d-8565-81bc-ab48-000bfdd5ae90
+    secrets:
+      notion-token:
+        description: Token of the Notion integration with read access to the scenarios database
+        required: true
+
+# One regression per branch: a new push replaces the one still going, even while it waits for approval.
+concurrency:
+  group: app-regression-${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  scenarios:
+    name: Scenarios
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      release: ${{ steps.scenarios.outputs.release }}
+      version: ${{ steps.scenarios.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - id: scenarios
+        uses: Maria-Cacau/Maria-Cacau-Actions/actions/app-regression@v2
+        with:
+          command: scenarios
+          tests-dir: ${{ inputs.tests-dir }}
+          head-ref: ${{ github.head_ref }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+          release-prefix: ${{ inputs.release-prefix }}
+          premerge-check: ${{ inputs.premerge-check }}
+          premerge-timeout-minutes: ${{ inputs.premerge-timeout-minutes }}
+          allow-missing: ${{ inputs.allow-missing }}
+          notion-token: ${{ secrets.notion-token }}
+          notion-data-source: ${{ inputs.notion-data-source }}
+          github-token: ${{ github.token }}
+
+      - if: ${{ always() && steps.scenarios.outputs.release == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: scenarios
+          path: scenarios
+          if-no-files-found: ignore
+
+  # installer-check must hand the installer over (see the README of this repository for the contract):
+  # an `installer-artifact` input that uploads the .exe under that name, and the outputs `installer-sha256`
+  # and `installer-name` of that file.
+  build:
+    name: Build
+    needs: scenarios
+    if: ${{ needs.scenarios.outputs.release == 'true' }}
+    permissions:
+      contents: read
+    uses: Kings-Platform/KingsActions/.github/workflows/installer-check.yml@v2
+    with:
+      app-id: ${{ inputs.app-id }}
+      version: ${{ needs.scenarios.outputs.version }}
+      build-args: build
+      plugins: pyqt6
+      console-mode: disable
+      include-data-dir: '{entry}/assets={entry}/assets'
+      include-package-data: ${{ inputs.include-package-data }}
+      installer-artifact: installer
+      installer-test-user-data-dir: '%USERPROFILE%\.mariacacau'
+      installer-test-app-log: '%USERPROFILE%\.mariacacau\logs.log'
+
+  regression:
+    name: Regression
+    needs: [scenarios, build]
+    runs-on: windows-2025
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer
+          path: installer
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: scenarios
+          path: scenarios
+
+      - uses: Maria-Cacau/Maria-Cacau-Actions/actions/app-regression@v2
+        with:
+          command: resolution
+          requirements: windows
+
+      - uses: Maria-Cacau/Maria-Cacau-Actions/actions/app-regression@v2
+        with:
+          command: run
+          tests-dir: ${{ inputs.tests-dir }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+          version: ${{ needs.scenarios.outputs.version }}
+          app-name: ${{ inputs.app-name }}
+          installer-artifact: installer
+          installer-sha256: ${{ needs.build.outputs.installer-sha256 }}
+
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: regression
+          path: regression
+          if-no-files-found: ignore
+
+  validate:
+    name: Validate
+    needs: [scenarios, regression]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: scenarios
+          path: scenarios
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: regression
+          path: regression
+
+      - uses: Maria-Cacau/Maria-Cacau-Actions/actions/app-regression@v2
+        with:
+          command: validate
+          requirements: linux
+          tests-dir: ${{ inputs.tests-dir }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+          version: ${{ needs.scenarios.outputs.version }}
+
+      # Uploaded before the verdict so a red run still leaves its evidence to read.
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: evidencias-${{ needs.scenarios.outputs.version }}
+          path: evidence
+          if-no-files-found: ignore
+
+      - uses: Maria-Cacau/Maria-Cacau-Actions/actions/app-regression@v2
+        with:
+          command: verdict
+
+  # Reached only when Validate passed. The people the environment of the calling repository lists approve it
+  # after reading the evidence; nothing in this repository approves it.
+  approval:
+    name: Approval
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.approval-environment }}
+    permissions: {}
+    steps:
+      - name: Evidence approved
+        run: echo "A person read evidencias-<version> and approved this job."
+
+  result:
+    name: Result
+    needs: [scenarios, build, regression, validate, approval]
+    # always(): a failed, cancelled or skipped job upstream must still produce this check.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: Maria-Cacau/Maria-Cacau-Actions/actions/app-regression@v2
+        with:
+          command: result
+          needs: ${{ toJSON(needs) }}

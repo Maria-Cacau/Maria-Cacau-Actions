@@ -1506,11 +1506,13 @@ def test_query_by_click_updates_cards(ctx):
 Cada `ctx.step` devolve o que leu pela UI Automation, com a chave do valor esperado (`orders`, `product:Bombom`...). Um
 valor prometido que nenhum passo lê reprova. Os cliques usam `app.click(id)` (é o que desenha o anel no GIF).
 
-Duas coisas além disso, só para quem precisa:
+Três coisas além disso, só para quem precisa:
 
 - **Diálogo prometido:** `ctx.step(ação, dialog='Erro DS06')`. A linha promete um diálogo: ele precisa estar aberto na captura e é o
   único permitido (qualquer outro, ou a falta dele, reprova). Os diálogos do app e os do Windows (abrir/salvar arquivo) são filhos da
   janela principal na UI Automation; o motor os enxerga e os fecha ao fim do cenário.
+- **Máscara opcional:** `ctx.step(ação, mask_ids=('?meta.order',))`. Um id com `?` só é mascarado quando o controle está na tela (um resultado que
+  pode ou não estar aparecendo); sem o `?`, um controle ausente é erro do passo.
 - **Ambiente próprio:** `@scenario(start='launch', changes_settings=True, environment=função)`. A função roda logo antes de abrir o
   app e devolve `(variáveis de ambiente do processo, texto da barra de status que indica app pronto)`. Serve para abrir o app sem
   `MC_ENVIRONMENT=test`, com a pasta de dados semeada e os serviços externos simulados por um proxy local. O app sempre é aberto de novo.

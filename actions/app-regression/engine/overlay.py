@@ -8,9 +8,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 GIF_WIDTH = 960
 RING_SECONDS = 0.5
-RING_RADIUS = 24
-RING_WIDTH = 5
-RING_COLOR = (255, 64, 64)
+RING_RADIUS = 12
+RING_COLOR = (220, 38, 38)
+RING_OPACITY = 0.5
 BAR_HEIGHT = 64
 BAR_COLOR = (24, 24, 28)
 TEXT_COLOR = (255, 255, 255)
@@ -65,16 +65,38 @@ def caption_bar(width: int, text: str) -> Image.Image:
     return bar
 
 
+def mark_click(frame: Image.Image, click: tuple[int, int]) -> Image.Image:
+    """A small translucent dot, so what was clicked stays readable under it. Drawn 4x and reduced: smooth edge."""
+    side, scale = RING_RADIUS * 2, 4
+    mask = Image.new('L', (side * scale, side * scale), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, side * scale - 1, side * scale - 1), fill=round(255 * RING_OPACITY))
+    marked = frame.copy()
+    marked.paste(RING_COLOR, (click[0] - RING_RADIUS, click[1] - RING_RADIUS), mask.resize((side, side), Image.LANCZOS))
+    return marked
+
+
 def compose(window: Image.Image, caption: str, click: tuple[int, int] | None) -> Image.Image:
     """The window with the ring (when `click` is set) and the caption bar under it."""
     frame = Image.new('RGB', (window.width, window.height + BAR_HEIGHT), BAR_COLOR)
     frame.paste(window.convert('RGB'), (0, 0))
     if click:
-        x, y = click
-        ImageDraw.Draw(frame).ellipse((x - RING_RADIUS, y - RING_RADIUS, x + RING_RADIUS, y + RING_RADIUS), outline=RING_COLOR, width=RING_WIDTH)
+        frame = mark_click(frame, click)
     if caption:
         frame.paste(caption_bar(window.width, caption), (0, window.height))
     return frame
+
+
+def to_palette(frame: Image.Image, click: tuple[int, int] | None = None) -> Image.Image:
+    """GIF colours. The click mark is too few pixels to earn its own colours and would come out brown, so an
+    enlarged copy of it takes part in the choice of the palette."""
+    sample = frame
+    if click:
+        x, y = click
+        patch = frame.crop((x - RING_RADIUS, y - RING_RADIUS, x + RING_RADIUS, y + RING_RADIUS))
+        sample = frame.copy()
+        sample.paste(patch.resize((frame.width, frame.height // 3), Image.NEAREST), (0, frame.height - frame.height // 3))
+    palette = sample.quantize(colors=256, dither=Image.Dither.NONE)
+    return frame.quantize(palette=palette, dither=Image.Dither.NONE)
 
 
 def resize(image: Image.Image, width: int = GIF_WIDTH) -> Image.Image:
@@ -110,7 +132,7 @@ class Recorder:
         if key == self.last:
             return False
         self.last = key
-        self.frames.append(compose(window, self.caption, ring).quantize(colors=128, dither=Image.Dither.NONE))
+        self.frames.append(to_palette(compose(window, self.caption, ring), ring))
         self.times.append(now)
         return True
 

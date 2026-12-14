@@ -20,11 +20,20 @@ def red_pixels(image, box=None):
 
 
 class ComposeTests(unittest.TestCase):
-    def test_the_ring_is_drawn_around_the_click_only(self):
+    def test_the_mark_is_a_small_translucent_dot_on_the_click_only(self):
         window = Image.fromarray(WHITE)
         with_ring = overlay.compose(window, '', (100, 50))
-        self.assertGreater(red_pixels(with_ring, (70, 20, 130, 80)), 100)
+        red, green, blue = with_ring.getpixel((100, 50))  # half red over white
+        self.assertTrue(abs(red - 237) <= 2 and abs(green - 146) <= 2 and green == blue, (red, green, blue))
+        self.assertEqual(with_ring.getpixel((100 + overlay.RING_RADIUS + 1, 50)), (255, 255, 255))
         self.assertEqual(red_pixels(overlay.compose(window, '', None)), 0)
+
+    def test_the_gif_palette_keeps_the_mark_red_and_the_window_white(self):
+        click = (100, 50)
+        frame = overlay.to_palette(overlay.compose(Image.fromarray(WHITE), 'Quando clico', click), click).convert('RGB')
+        red, green, _ = frame.getpixel(click)
+        self.assertGreater(red - green, 60)
+        self.assertGreaterEqual(min(frame.getpixel((5, 5))), 250)
 
     def test_the_bar_goes_under_the_window_and_holds_the_text(self):
         frame = overlay.compose(Image.fromarray(WHITE), 'Dado que estou em Produtos', None)

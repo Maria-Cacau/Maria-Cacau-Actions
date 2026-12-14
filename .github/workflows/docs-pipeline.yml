@@ -70,6 +70,9 @@ on:
       notion-sync-token:
         description: Token da integração do Notion com escrita na base de evidências; sem ele o PR não é preenchido na evidência
         required: false
+      anthropic-api-key:
+        description: Anthropic API key, used when the variable CLAUDE_BILLING is api
+        required: false
       claude-code-oauth-token:
         description: Token OAuth do Claude Code (secret CLAUDE_CODE_OAUTH_TOKEN da org)
         required: true
@@ -141,6 +144,7 @@ jobs:
       max-cost-usd: ${{ inputs.max-cost-usd }}
       fail-on-error: ${{ inputs.fail-on-error }}
     secrets:
+      anthropic-api-key: ${{ secrets.anthropic-api-key }}
       claude-code-oauth-token: ${{ secrets.claude-code-oauth-token }}
 
   # The job name `Evidence` is what the sweep and the recheck look for. A push has no description to read.

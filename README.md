@@ -19,6 +19,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 - [Pipeline de PR: módulo Python](#pipeline-de-pr-módulo-python)
 - [Pipeline de PR: app](#pipeline-de-pr-app)
 - [Wiki publicada no merge](#wiki-publicada-no-merge)
+- [Regressão do app (release)](#regressão-do-app-release)
 - [Testes de UI (snapshots)](#testes-de-ui-snapshots)
 - [Instalador do app](#instalador-do-app)
 - [Escrita como Kings Actions Bot](#escrita-como-kings-actions-bot)
@@ -1479,6 +1480,90 @@ jobs:
     secrets:
       actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
 ```
+
+## Regressão do app (release)
+
+O `app-regression` é o workflow que ordena a regressão de um PR de release do app: dirige o app **instalado** pelos cenários
+essenciais do Notion, valida a evidência e pede a aprovação de uma pessoa. Ele só ordena os jobs e guarda a aprovação. **O motor
+(ler cenários, dirigir, evidência, comparar, relatório, veredito), os cenários, os dados de teste e os testes do motor ficam no
+repo do app**, em `tests/regression/engine/`: cada passo roda o `cli.py` do checkout do repo chamador, então o PR que muda um
+cenário muda o motor e o teste junto, no mesmo lugar.
+
+```
+Scenarios -> Build + Installer -> Regression -> Validate -> Approval -> Result
+```
+
+| Job | O que faz |
+|---|---|
+| `Scenarios` | Roda os testes do motor (`selftest`). Só a head `release/X.Y.Z` (ou `release/X.Y.Z-rótulo`) trabalha (as outras terminam com o `Result` verde de imediato). Espera o check `pipeline / Result` do SHA (limitado; falha dizendo o motivo), lê os cenários **ao vivo** do Notion (sem cópia: base não compartilhada com a integração falha com essa mensagem) e confere o registro |
+| `Build + Installer` | O [`installer-check`](https://github.com/Kings-Platform/KingsActions) do KingsActions: compila, empacota e testa o instalador real (cobre o que seria um job `Installer` separado) e entrega o `.exe` como artefato `installer` |
+| `Regression` | Windows: confere o sha256 do instalador, instala e dirige o app. Grava PNG por passo (sem marcas), um GIF por cenário e o `installer.json` com o sha256, a versão, o SHA da head e a **tree** do que foi compilado |
+| `Validate` | Valores esperados × lidos, imagens × referências, diálogos inesperados; gera `results.json`, o relatório (`index.html` mais um `<id>.html` autocontido por cenário) e `SHA256SUMS`; sobe `evidencias-<versão>` e dá o veredito |
+| `Approval` | Environment `release-evidence` do repo chamador; só roda se o `Validate` passou. Nada no código aprova: quem aprova é uma pessoa do environment |
+| `Result` | O único check a exigir: verde se não é release ou se tudo passou. Um job que falhou, foi cancelado ou pulado deixa o `Result` vermelho |
+
+Uma regressão por branch: um push novo cancela a anterior (inclusive uma esperando aprovação).
+
+**A tree do que foi compilado.** No evento `pull_request` o `actions/checkout` sem `ref` compila o *merge ref* (head mais base no
+instante da execução), não a head. O SHA da head, sozinho, não prova o que foi compilado; o `installer.json` guarda também
+`git rev-parse HEAD^{tree}` do checkout. Quem for publicar o instalador testado compara essa tree com a do commit da `main`.
+
+### Como o repo do app chama
+
+```yaml
+# Maria-Cacau-App/.github/workflows/regression.yml
+name: regression
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  regression:
+    permissions:
+      contents: read
+      checks: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-regression.yml@v2
+    with:
+      app-id: D68E7972-373F-4899-9F20-06DF1460B5F2
+      # Enquanto os cenários essenciais não têm teste, os sem teste são listados no relatório mas não reprovam.
+      allowed-missing: MCBDD-87 MCBDD-88
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+```
+
+Inputs: `app-id` (obrigatório), `include-package-data`, `app-name`, `tests-dir` (`tests/regression`), `references-dir` (vazio =
+`<tests-dir>/references`; um só lugar para trocar onde ficam as imagens aceitas), `allowed-missing` (vazio), `release-prefix`
+(`release/`), `premerge-check` (`pipeline / Result`), `premerge-timeout-minutes` (45), `approval-environment`
+(`release-evidence`), `notion-data-source`. O repo chamador precisa do environment com os revisores.
+
+### O que o workflow espera do repo chamador
+
+| Em `<tests-dir>/engine/` | Para quê |
+|---|---|
+| `cli.py <comando>` | `selftest`, `scenarios`, `resolution`, `run`, `validate`, `verdict` e `result`; as entradas chegam por variáveis de ambiente (`TESTS_DIR`, `HEAD_SHA`, `VERSION`, `REFERENCES_DIR`...) |
+| `requirements-linux.txt`, `requirements-windows.txt` | Pacotes fixados dos jobs Linux e Windows |
+
+O resto (cenários, registro, vocabulário, referências, o relatório, aceitar as imagens novas) está descrito no `tests/regression/README.md`
+do [repo do app](https://github.com/Maria-Cacau/Maria-Cacau-App). O workflow que aceita as imagens de uma execução
+(`regression-accept`) também mora lá, porque escreve nesse repo e usa o mesmo motor.
+
+**Evidência:** o artefato `evidencias-<versão>` traz `index.html` e os `<id>.html` (abrem com duplo clique, imagens e GIF embutidos), `results.json`, os GIFs, as imagens, `installer.json`
+(arquivo, versão, sha256, artefato, run, SHA da head e tree do instalador testado) e `SHA256SUMS`, para a `main` publicar exatamente aquele arquivo.
+
+### Contrato que o `installer-check` precisa cumprir
+
+O `Build + Installer` usa o `installer-check` como está hoje mais o que ele ainda não expõe (sem isso o job `Build + Installer` não roda):
+
+| | Nome | O que é |
+|---|---|---|
+| input | `installer-artifact` | Nome do artefato em que subir o `.exe` do instalador (`inno-setup.installer-path`); vazio = não sobe |
+| output | `installer-sha256` | sha256 desse arquivo |
+| output | `installer-name` | Nome do arquivo |
+
+O artefato precisa durar até a `main` publicar (input `retention-days`, se o padrão de 90 dias não servir).
 
 ## Testes de UI (snapshots)
 

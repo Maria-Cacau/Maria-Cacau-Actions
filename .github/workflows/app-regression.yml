@@ -1,0 +1,273 @@
+name: app-regression
+
+# The regression of a release pull request, as one graph:
+#   Scenarios -> Build + Installer -> Regression -> Validate -> Approval -> Result
+# This file only orders the jobs and holds the approval. The engine, the scenario tests and the reference images
+# belong to the app: every step runs `<tests-dir>/engine/cli.py` from the checkout of the calling repository.
+# Scenarios decides the scope (only a release/* head does the work), waits for the pre-merge and reads the
+# scenarios live from Notion. Build + Installer is installer-check: it builds, packages and tests the real installer
+# in one job and hands the file over as an artifact.
+# Regression installs that file and drives the app; Validate judges the evidence; Approval is the environment
+# a person approves after reading the report; Result is the one job to require and is green at once when the
+# pull request is not a release.
+
+on:
+  workflow_call:
+    inputs:
+      app-id:
+        description: Stable GUID that identifies the app to the installer (the same as in the release workflow)
+        required: true
+        type: string
+      include-package-data:
+        description: Packages whose data files go in the .exe, separated by spaces
+        required: false
+        type: string
+        default: tzdata mc_designsystem
+      app-name:
+        description: Name of the app, as the installer names its folder and executable
+        required: false
+        type: string
+        default: MC Consultas
+      tests-dir:
+        description: Folder of the calling repository that holds the regression (the engine is `<tests-dir>/engine`)
+        required: false
+        type: string
+        default: tests/regression
+      references-dir:
+        description: Folder with the accepted reference images. Empty = `<tests-dir>/references`
+        required: false
+        type: string
+        default: ''
+      allowed-missing:
+        description: Ids (separated by spaces) of essential scenarios that may have no test yet; any other one without a test fails, and so does a registry entry of a scenario that is no longer essential
+        required: false
+        type: string
+        default: ''
+      release-prefix:
+        description: Head branches that start with this prefix are release branches
+        required: false
+        type: string
+        default: release/
+      premerge-check:
+        description: Name of the check run to wait for on the head commit
+        required: false
+        type: string
+        default: pipeline / Result
+      premerge-timeout-minutes:
+        description: Minutes to wait for the pre-merge before failing
+        required: false
+        type: number
+        default: 45
+      approval-environment:
+        description: Environment, in the calling repository, whose required reviewers approve the evidence
+        required: false
+        type: string
+        default: release-evidence
+      notion-data-source:
+        description: Id of the Notion data source with the test cases
+        required: false
+        type: string
+        default: 4358775d-8565-81bc-ab48-000bfdd5ae90
+    secrets:
+      notion-token:
+        description: Token of the Notion integration with read access to the scenarios database
+        required: true
+
+# One regression per branch: a new push replaces the one still going, even while it waits for approval.
+concurrency:
+  group: app-regression-${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions: {}
+
+env:
+  PYTHONUTF8: '1'
+  TESTS_DIR: ${{ inputs.tests-dir }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+jobs:
+  scenarios:
+    name: Scenarios
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      release: ${{ steps.scenarios.outputs.release }}
+      version: ${{ steps.scenarios.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - run: python -m pip install -r "$TESTS_DIR/engine/requirements-linux.txt"
+
+      - name: Engine unit tests
+        run: python "$TESTS_DIR/engine/cli.py" selftest
+
+      - id: scenarios
+        run: python "$TESTS_DIR/engine/cli.py" scenarios
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          RELEASE_PREFIX: ${{ inputs.release-prefix }}
+          PREMERGE_CHECK: ${{ inputs.premerge-check }}
+          PREMERGE_TIMEOUT_MINUTES: ${{ inputs.premerge-timeout-minutes }}
+          ALLOWED_MISSING: ${{ inputs.allowed-missing }}
+          NOTION_TOKEN: ${{ secrets.notion-token }}
+          NOTION_DATA_SOURCE: ${{ inputs.notion-data-source }}
+          GH_TOKEN: ${{ github.token }}
+
+      - if: ${{ always() && steps.scenarios.outputs.release == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: scenarios
+          path: scenarios
+          if-no-files-found: ignore
+
+  # installer-check hands the installer over: an `installer-artifact` input that uploads the .exe under that name,
+  # and the outputs `installer-sha256` and `installer-name` of that file (see the README of this repository).
+  # One job builds and tests the installer, so one card carries both names.
+  build:
+    name: Build + Installer
+    needs: scenarios
+    if: ${{ needs.scenarios.outputs.release == 'true' }}
+    permissions:
+      contents: read
+    uses: Kings-Platform/KingsActions/.github/workflows/installer-check.yml@v2
+    with:
+      app-id: ${{ inputs.app-id }}
+      version: ${{ needs.scenarios.outputs.version }}
+      build-args: build
+      plugins: pyqt6
+      console-mode: disable
+      include-data-dir: '{entry}/assets={entry}/assets'
+      include-package-data: ${{ inputs.include-package-data }}
+      installer-artifact: installer
+      installer-test-user-data-dir: '%USERPROFILE%\.mariacacau'
+      installer-test-app-log: '%USERPROFILE%\.mariacacau\logs.log'
+
+  regression:
+    name: Regression
+    needs: [scenarios, build]
+    runs-on: windows-2025
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer
+          path: installer
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: scenarios
+          path: scenarios
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - run: python -m pip install -r "$TESTS_DIR/engine/requirements-windows.txt"
+
+      - run: python "$TESTS_DIR/engine/cli.py" resolution
+
+      - run: python "$TESTS_DIR/engine/cli.py" run
+        env:
+          VERSION: ${{ needs.scenarios.outputs.version }}
+          APP_NAME: ${{ inputs.app-name }}
+          INSTALLER_ARTIFACT: installer
+          INSTALLER_SHA256: ${{ needs.build.outputs.installer-sha256 }}
+
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: regression
+          path: regression
+          if-no-files-found: ignore
+
+  validate:
+    name: Validate
+    needs: [scenarios, regression]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: scenarios
+          path: scenarios
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: regression
+          path: regression
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - run: python -m pip install -r "$TESTS_DIR/engine/requirements-linux.txt"
+
+      - run: python "$TESTS_DIR/engine/cli.py" validate
+        env:
+          VERSION: ${{ needs.scenarios.outputs.version }}
+          REFERENCES_DIR: ${{ inputs.references-dir }}
+
+      # Uploaded before the verdict so a red run still leaves its evidence to read.
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: evidencias-${{ needs.scenarios.outputs.version }}
+          path: evidence
+          if-no-files-found: ignore
+
+      - run: python "$TESTS_DIR/engine/cli.py" verdict
+
+  # Reached only when Validate passed. The people the environment of the calling repository lists approve it
+  # after reading the evidence; nothing in this repository approves it.
+  approval:
+    name: Approval
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.approval-environment }}
+    permissions: {}
+    steps:
+      - name: Evidence approved
+        run: echo "A person read evidencias-<version> and approved this job."
+
+  result:
+    name: Result
+    needs: [scenarios, build, regression, validate, approval]
+    # always(): a failed, cancelled or skipped job upstream must still produce this check.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - run: python "$TESTS_DIR/engine/cli.py" result
+        env:
+          NEEDS: ${{ toJSON(needs) }}

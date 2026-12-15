@@ -4,7 +4,7 @@ on:
   workflow_call:
     secrets:
       actions-bot-private-key:
-        description: Chave privada do GitHub App Kings Actions Bot; é ele quem liga o auto-merge, para o merge disparar os checks da main
+        description: Chave privada do GitHub App Kings Actions Bot; é ele quem faz o merge (tem o bypass do ruleset), para o merge disparar os checks da main
         required: true
 
 permissions: {}
@@ -18,6 +18,7 @@ jobs:
       allowed-authors: kings-agent[bot]
       label: ci-batch
       allowed-paths: .github/
+      required-check: pipeline / Result
     secrets:
       # The App id is an organization variable; the reusable workflow takes it as a secret.
       app-id: ${{ vars.KINGS_ACTIONS_BOT_CLIENT_ID }}

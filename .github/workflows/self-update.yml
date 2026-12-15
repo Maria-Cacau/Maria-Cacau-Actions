@@ -1,0 +1,43 @@
+name: self-update
+
+# The last job of the PR pipelines: a CI-only PR from the bot merges itself once Result succeeded in the
+# same run, so no second workflow has to wait for the checks. A PR that does not qualify exits silently.
+# The Kings Actions Bot does the merge directly, because GitHub auto-merge ignores the ruleset bypass.
+
+on:
+  workflow_call:
+    secrets:
+      actions-bot-private-key:
+        description: Chave privada do GitHub App Kings Actions Bot, que faz o merge (tem o bypass do ruleset); sem ela o job não faz nada
+        required: false
+
+permissions: {}
+
+jobs:
+  self-update:
+    name: Self-update
+    permissions:
+      pull-requests: read
+    runs-on: ubuntu-latest
+    env:
+      # A secret cannot be read in an `if`; the step condition reads this flag instead.
+      HAS_KEY: ${{ secrets.actions-bot-private-key != '' }}
+    steps:
+      - id: app
+        name: App token
+        if: ${{ env.HAS_KEY == 'true' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.KINGS_ACTIONS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.actions-bot-private-key }}
+          permission-pull-requests: write
+          permission-contents: write
+
+      - name: Self-update
+        if: ${{ env.HAS_KEY == 'true' }}
+        uses: Kings-Platform/KingsActions/actions/ci-self-update@v2
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
+          allowed-authors: kings-agent[bot]
+          allowed-paths: .github/
+          github-token: ${{ steps.app.outputs.token }}

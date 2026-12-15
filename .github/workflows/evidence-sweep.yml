@@ -23,7 +23,7 @@ jobs:
       actions: write
       pull-requests: read
       contents: read
-    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/evidence.yml@v2
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/evidence.yml@v3
     with:
       rerun-workflow: pr.yml, pre-merge.yml
       rerun-job: Evidence

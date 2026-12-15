@@ -61,7 +61,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: Maria-Cacau/Maria-Cacau-Actions/actions/ui-snapshot-commands@v2
+      - uses: Maria-Cacau/Maria-Cacau-Actions/actions/ui-snapshot-commands@v3
         id: build
         with:
           install: ${{ inputs.install }}

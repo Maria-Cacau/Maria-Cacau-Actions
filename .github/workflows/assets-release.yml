@@ -146,7 +146,7 @@ jobs:
           persist-credentials: false
 
       - name: assets-generate
-        uses: Maria-Cacau/Maria-Cacau-Actions/actions/assets-generate@v2
+        uses: Maria-Cacau/Maria-Cacau-Actions/actions/assets-generate@v3
         with:
           language: python
           python-version: ${{ inputs.python-version }}

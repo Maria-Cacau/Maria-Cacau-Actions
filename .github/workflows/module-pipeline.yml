@@ -99,6 +99,11 @@ on:
         required: false
         type: string
         default: snapshot-report.json
+      snapshot-qt-platform:
+        description: "Plataforma do Qt dos snapshots: offscreen (sem janela) ou windows (estilo nativo)"
+        required: false
+        type: string
+        default: offscreen
       site:
         description: "'true' também monta o site de documentação, sem publicar (python -m docs_site, com os textos da wiki)"
         required: false
@@ -288,6 +293,7 @@ jobs:
       marker: ${{ inputs.snapshot-marker }}
       baselines: ${{ inputs.snapshot-baselines }}
       report: ${{ inputs.snapshot-report }}
+      qt-platform: ${{ inputs.snapshot-qt-platform }}
     secrets:
       actions-bot-private-key: ${{ secrets.actions-bot-private-key }}
 

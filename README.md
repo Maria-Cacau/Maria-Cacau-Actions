@@ -882,6 +882,7 @@ job que depende dele:
 | `snapshot-marker` | `snapshot` | Marker do pytest |
 | `snapshot-baselines` | `tests/snapshots` | Única pasta que vira commit |
 | `snapshot-report` | `snapshot-report.json` | Relatório JSON dos testes de snapshot |
+| `snapshot-qt-platform` | `offscreen` | Plataforma do Qt dos snapshots: `offscreen` (sem janela) ou `windows` (estilo nativo do Windows, que pega bugs de tamanho que o `offscreen` esconde) |
 | `site` | `false` | `true` também monta o site de documentação, sem publicar |
 
 Secrets: `notion-token` (obrigatório, leitura), `notion-sync-token` (opcional; sem ele o PR não é
@@ -1620,6 +1621,7 @@ Valem para os dois workflows; o repo consumidor só passa o que difere.
 | `marker` | `snapshot` | Marker do pytest |
 | `baselines` | `tests/snapshots` | Única pasta que vira commit |
 | `report` | `snapshot-report.json` | Relatório JSON escrito pelos testes |
+| `qt-platform` | `offscreen` | `offscreen` desenha sem janela; `windows` usa o estilo nativo, com as margens que fazem um widget perder pixels numa célula de tabela. Trocar exige aceitar os baselines de novo |
 
 Os comandos que o wrapper monta (o Python 3.13 vem do KingsActions):
 

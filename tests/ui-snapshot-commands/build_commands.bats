@@ -7,6 +7,7 @@
 #   fonts-command        -> empty omits the font check; filled is the last setup line; forbidden refused
 #   tests                -> empty refused; forbidden refused; several paths accepted
 #   marker / report      -> empty refused; forbidden refused
+#   qt-platform          -> empty is offscreen; windows exports it without the font folder; any other value refused
 #   enabled              -> every path exists: true; one missing: false + notice; all missing: false
 #   refusal              -> exit 1, `::error::` naming the input, nothing written to GITHUB_OUTPUT
 
@@ -214,4 +215,39 @@ enabled=true"
   assert_success
   assert_output --partial "::notice::"
   assert_file_contains "$GITHUB_OUTPUT" '^enabled=false$'
+}
+
+@test "qt-platform windows uses the native platform and leaves the fonts to it" {
+  # Given
+  export UI_QT_PLATFORM="windows"
+  # When
+  build
+  # Then
+  assert_success
+  run grep -c "QT_QPA_PLATFORM=windows" "$GITHUB_OUTPUT"
+  assert_output "3"
+  run grep -c "QT_QPA_FONTDIR" "$GITHUB_OUTPUT"
+  assert_output "0"
+}
+
+@test "qt-platform empty keeps offscreen with the Windows font folder" {
+  # Given
+  export UI_QT_PLATFORM=""
+  # When
+  build
+  # Then
+  assert_success
+  run grep -c "QT_QPA_PLATFORM=offscreen" "$GITHUB_OUTPUT"
+  assert_output "3"
+  run grep -c "QT_QPA_FONTDIR" "$GITHUB_OUTPUT"
+  assert_output "3"
+}
+
+@test "qt-platform other than offscreen or windows is refused" {
+  for value in xcb minimal 'windows;id' offscreen2; do
+    export UI_QT_PLATFORM="$value"
+    run -1 bash "$ACTIONS_DIR/ui-snapshot-commands/build_commands.sh"
+    assert_output --partial "::error::Input 'qt-platform' is empty or has characters that are not allowed"
+    assert_equal "$(cat "$GITHUB_OUTPUT")" ""
+  done
 }

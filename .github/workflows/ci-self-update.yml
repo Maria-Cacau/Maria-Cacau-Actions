@@ -1,4 +1,4 @@
-name: ci-batch
+name: ci-self-update
 
 on:
   workflow_call:
@@ -10,10 +10,10 @@ on:
 permissions: {}
 
 jobs:
-  ci-batch:
+  ci-self-update:
     permissions:
       pull-requests: read
-    uses: Kings-Platform/KingsActions/.github/workflows/ci-batch.yml@v2
+    uses: Kings-Platform/KingsActions/.github/workflows/ci-self-update.yml@v2
     with:
       allowed-authors: kings-agent[bot]
       allowed-paths: .github/

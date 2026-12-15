@@ -1509,16 +1509,14 @@ repo do app**, em `tests/regression/engine/`: cada passo roda o `cli.py` do chec
 cenário muda o motor e o teste junto, no mesmo lugar.
 
 ```
-Scenarios -> Build + Installer -> Regression -> Validate -> Approval -> Result
+Scenarios -> Regression -> Approval -> Result
 ```
 
 | Job | O que faz |
 |---|---|
 | `Scenarios` | Roda os testes do motor (`selftest`). Só a head `release/X.Y.Z` (ou `release/X.Y.Z-rótulo`) trabalha (as outras terminam com o `Result` verde de imediato). Espera o check `pipeline / Result` do SHA (limitado; falha dizendo o motivo), lê os cenários **ao vivo** do Notion (sem cópia: base não compartilhada com a integração falha com essa mensagem) e confere o registro |
-| `Build + Installer` | O [`installer-check`](https://github.com/Kings-Platform/KingsActions) do KingsActions: compila, empacota e testa o instalador real (cobre o que seria um job `Installer` separado) e entrega o `.exe` como artefato `installer` |
-| `Regression` | Windows: confere o sha256 do instalador, instala e dirige o app. Grava PNG por passo (sem marcas), um GIF por cenário e o `installer.json` com o sha256, a versão, o SHA da head e a **tree** do que foi compilado |
-| `Validate` | Valores esperados × lidos, imagens × referências, diálogos inesperados; gera `results.json`, o relatório (`index.html` mais um `<id>.html` autocontido por cenário) e `SHA256SUMS`; sobe `evidencias-<versão>` e dá o veredito |
-| `Approval` | Environment `release-evidence` do repo chamador; só roda se o `Validate` passou. Nada no código aprova: quem aprova é uma pessoa do environment |
+| `Regression` | Um único job Windows. Compila, empacota e testa o instalador real (os mesmos passos do [`installer-check`](https://github.com/Kings-Platform/KingsActions): `app-build`, `inno-setup`, `installer-previous`, `installer-test`), confere o sha256 do instalador, instala e dirige o app. Grava PNG por passo (sem marcas), um GIF por cenário e o `installer.json` com o sha256, a versão, o SHA da head e a **tree** do que foi compilado. Em seguida valida a evidência: valores esperados × lidos, imagens × referências, diálogos inesperados; gera `results.json`, o relatório (`index.html` mais um `<id>.html` autocontido por cenário) e `SHA256SUMS`; sobe `regression` e `evidencias-<versão>` e dá o veredito. O instalador não passa por artefato: o arquivo testado é o que o app instala |
+| `Approval` | Environment `release-evidence` do repo chamador; só roda se o `Regression` passou. Nada no código aprova: quem aprova é uma pessoa do environment |
 | `Result` | O único check a exigir: verde se não é release ou se tudo passou. Um job que falhou, foi cancelado ou pulado deixa o `Result` vermelho |
 
 Uma regressão por branch: um push novo cancela a anterior (inclusive uma esperando aprovação).
@@ -1572,19 +1570,7 @@ do [repo do app](https://github.com/Maria-Cacau/Maria-Cacau-App). O workflow que
 (`regression-accept`) também mora lá, porque escreve nesse repo e usa o mesmo motor.
 
 **Evidência:** o artefato `evidencias-<versão>` traz `index.html` e os `<id>.html` (abrem com duplo clique, imagens e GIF embutidos), `results.json`, os GIFs, as imagens, `installer.json`
-(arquivo, versão, sha256, artefato, run, SHA da head e tree do instalador testado) e `SHA256SUMS`. A `main` não usa esse arquivo: o `app-distribution` compila o instalador de novo no merge.
-
-### Contrato que o `installer-check` precisa cumprir
-
-O `Build + Installer` usa o `installer-check` como está hoje mais o que ele ainda não expõe (sem isso o job `Build + Installer` não roda):
-
-| | Nome | O que é |
-|---|---|---|
-| input | `installer-artifact` | Nome do artefato em que subir o `.exe` do instalador (`inno-setup.installer-path`); vazio = não sobe |
-| output | `installer-sha256` | sha256 desse arquivo |
-| output | `installer-name` | Nome do arquivo |
-
-O artefato precisa durar até a `main` publicar (input `retention-days`, se o padrão de 90 dias não servir).
+(arquivo, versão, sha256, run, SHA da head e tree do instalador testado) e `SHA256SUMS`. A `main` não usa esse arquivo: o `app-distribution` compila o instalador de novo no merge.
 
 ## Testes de UI (snapshots)
 

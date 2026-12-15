@@ -35,6 +35,10 @@ on:
         description: "Caminho do relatório JSON que os testes escrevem. Só letras, dígitos e _ . / -"
         type: string
         default: snapshot-report.json
+      qt-platform:
+        description: "Plataforma do Qt: offscreen (sem janela) ou windows (estilo nativo, pega bugs de tamanho que o offscreen esconde)"
+        type: string
+        default: offscreen
     secrets:
       actions-bot-private-key:
         description: Chave privada do GitHub App Kings Actions Bot; os baselines e o comentário são escritos como o bot e o push dispara o CI de novo. Sem ela usa o token padrão
@@ -66,6 +70,7 @@ jobs:
           tests: ${{ inputs.tests }}
           marker: ${{ inputs.marker }}
           report: ${{ inputs.report }}
+          qt-platform: ${{ inputs.qt-platform }}
 
   snapshot:
     needs: commands

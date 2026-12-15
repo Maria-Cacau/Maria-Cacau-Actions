@@ -21,6 +21,10 @@ inputs:
   report:
     description: Path of the JSON report the tests write
     required: true
+  qt-platform:
+    description: "Qt platform of the snapshots: offscreen (no window, the same everywhere) or windows (the native style, which catches size bugs offscreen hides)"
+    required: false
+    default: offscreen
 
 outputs:
   setup:
@@ -49,3 +53,4 @@ runs:
         UI_TESTS: ${{ inputs.tests }}
         UI_MARKER: ${{ inputs.marker }}
         UI_REPORT: ${{ inputs.report }}
+        UI_QT_PLATFORM: ${{ inputs.qt-platform }}

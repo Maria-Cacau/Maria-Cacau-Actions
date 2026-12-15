@@ -270,8 +270,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
           artifact-name: ''
 
-  # Runs on a draft too, as the standalone snapshot did. A module with no snapshot tests ends green
-  # inside the wrapper, which has its own notice. A push has no PR to compare or comment on.
+  # A module with no snapshot tests ends green inside the wrapper, which has its own notice. A push has no PR to compare or comment on.
   snapshot:
     name: Snapshot
     needs: verify

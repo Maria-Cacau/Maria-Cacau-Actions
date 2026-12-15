@@ -205,8 +205,7 @@ jobs:
         shell: bash
 
   # Cheapest first, stopping at the first failure: install, compile, import every module, smoke tests,
-  # unit tests. The smoke and unit steps skip with a notice while their folder does not exist. Runs on
-  # a draft too, as the standalone app-ci did.
+  # unit tests. The smoke and unit steps skip with a notice while their folder does not exist.
   tests:
     name: Tests
     needs: [verify, lint]

@@ -1,8 +1,8 @@
 name: evidence
 
-# The one home of the Maria Cacau evidence values (database, section, approved status, label, Notion
-# sync). The docs and assets pipelines and the evidence sweep call it; the same values are in
-# recheck.yml, because the helper it wraps takes them as inputs of its own.
+# The home of the Maria Cacau evidence values (database, section, approved status, label, Notion
+# sync) for the pipelines that call it. The same values are repeated in evidence-check.yml, pre-merge.yml
+# and recheck.yml, because the helpers they wrap take them as inputs of their own: change all four together.
 
 on:
   workflow_call:

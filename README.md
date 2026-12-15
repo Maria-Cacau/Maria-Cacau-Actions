@@ -1524,7 +1524,7 @@ Uma regressão por branch: um push novo cancela a anterior (inclusive uma espera
 
 **A tree do que foi compilado.** No evento `pull_request` o `actions/checkout` sem `ref` compila o *merge ref* (head mais base no
 instante da execução), não a head. O SHA da head, sozinho, não prova o que foi compilado; o `installer.json` guarda também
-`git rev-parse HEAD^{tree}` do checkout. Quem for publicar o instalador testado compara essa tree com a do commit da `main`.
+`git rev-parse HEAD^{tree}` do checkout. Nada compara essa tree com a do commit da `main` hoje: a `main` recompila em vez de publicar o instalador testado.
 
 ### Como o repo do app chama
 
@@ -1546,8 +1546,10 @@ jobs:
     uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-regression.yml@v2
     with:
       app-id: D68E7972-373F-4899-9F20-06DF1460B5F2
+      include-package-data: tzdata mc_designsystem
       # Enquanto os cenários essenciais não têm teste, os sem teste são listados no relatório mas não reprovam.
-      allowed-missing: MCBDD-87 MCBDD-88
+      allowed-missing: MCBDD-87 MCBDD-88 MCBDD-89 MCBDD-90 MCBDD-91 MCBDD-92 MCBDD-93 MCBDD-94 MCBDD-108
+      references-dir: ''
     secrets:
       notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
 ```
@@ -1569,7 +1571,7 @@ do [repo do app](https://github.com/Maria-Cacau/Maria-Cacau-App). O workflow que
 (`regression-accept`) também mora lá, porque escreve nesse repo e usa o mesmo motor.
 
 **Evidência:** o artefato `evidencias-<versão>` traz `index.html` e os `<id>.html` (abrem com duplo clique, imagens e GIF embutidos), `results.json`, os GIFs, as imagens, `installer.json`
-(arquivo, versão, sha256, artefato, run, SHA da head e tree do instalador testado) e `SHA256SUMS`, para a `main` publicar exatamente aquele arquivo.
+(arquivo, versão, sha256, artefato, run, SHA da head e tree do instalador testado) e `SHA256SUMS`. A `main` não usa esse arquivo: o `app-distribution` compila o instalador de novo no merge.
 
 ### Contrato que o `installer-check` precisa cumprir
 
@@ -1597,7 +1599,7 @@ onde estão o contrato do relatório e os detalhes do fluxo.
 
 No módulo que migrou para o [pipeline de PR de módulo](#pipeline-de-pr-módulo-python), o `ui-snapshot` é o job `Snapshot` (o consumidor não tem mais o `ui-snapshot.yml`); o `ui-snapshot-accept.yml` continua um arquivo do consumidor.
 
-O aceite acontece de duas formas: marcando o checkbox do comentário, ou adicionando um label ao PR.
+O aceite acontece marcando o checkbox do comentário. Os labels abaixo só valem se o `ui-snapshot-accept.yml` do consumidor escutar `pull_request: labeled`; o `MC-DesignSystem` não escuta, então lá o label não faz nada.
 
 | Label | Efeito |
 |---|---|
@@ -1669,13 +1671,9 @@ name: ui-snapshot-accept
 on:
   issue_comment:
     types: [edited]
-  pull_request:
-    types: [labeled]
 jobs:
   accept:
-    if: >-
-      (github.event_name == 'issue_comment' && github.event.issue.pull_request) ||
-      (github.event_name == 'pull_request' && startsWith(github.event.label.name, 'snapshots:'))
+    if: ${{ github.event.issue.pull_request }}
     permissions:
       contents: write
       pull-requests: write
@@ -1918,6 +1916,6 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/ui-snapshot-accept.yml">ui-snapshot-accept</a></td>
-    <td>Aceita as alterações de snapshot (checkbox do comentário ou label <code>snapshots:accept</code> / <code>snapshots:all</code>): regenera, prova com segunda execução e commita como o bot.</td>
+    <td>Aceita as alterações de snapshot (checkbox do comentário; os labels <code>snapshots:accept</code> / <code>snapshots:all</code> só se o consumidor escutar <code>labeled</code>): regenera, prova com segunda execução e commita como o bot.</td>
   </tr>
 </table>

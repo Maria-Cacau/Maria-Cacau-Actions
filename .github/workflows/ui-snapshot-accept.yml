@@ -1,6 +1,6 @@
 name: ui-snapshot-accept
 
-# Aceita as mudanças de snapshot listadas no comentário do PR (ou todas, com o label snapshots:all):
+# Aceita as mudanças de snapshot listadas no comentário do PR (ou todas, com o label snapshots:all, se o consumidor escutar labeled):
 # regenera os baselines, prova com uma segunda execução e commita como o bot. Ver README,
 # "Testes de UI (snapshots)".
 

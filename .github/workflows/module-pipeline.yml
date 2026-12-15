@@ -117,7 +117,7 @@ on:
         description: Token da integração do Notion com escrita na base de evidências; sem ele o PR não é preenchido na evidência
         required: false
       actions-bot-private-key:
-        description: Chave privada do GitHub App Kings Actions Bot. O commit dos baselines é feito por ele, e só um push do bot dispara o pipeline de novo; sem ela o PR fica sem checks depois do commit
+        description: Chave privada do GitHub App Kings Actions Bot. O commit dos baselines é feito por ele, e só um push do bot dispara o pipeline de novo; sem ela o PR fica sem checks depois do commit. Também habilita o job Self-update (um PR só de CI do bot entra sozinho depois do Result)
         required: false
 
 # Events fired together (opened, ready for review) wait in line; only a new commit replaces the run
@@ -347,3 +347,14 @@ jobs:
         with:
           needs: ${{ toJSON(needs) }}
           allow-skipped: snapshot, site, evidence
+
+  # Last job: a CI-only PR from the bot merges itself after Result. Not a required check; Result stays the only one.
+  self-update:
+    name: Self-update
+    needs: [result]
+    if: ${{ success() && github.event_name == 'pull_request' }}
+    permissions:
+      pull-requests: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/self-update.yml@v3
+    secrets:
+      actions-bot-private-key: ${{ secrets.actions-bot-private-key }}

@@ -76,6 +76,9 @@ on:
       claude-code-oauth-token:
         description: Token OAuth do Claude Code (secret CLAUDE_CODE_OAUTH_TOKEN da org)
         required: true
+      actions-bot-private-key:
+        description: Chave privada do GitHub App Kings Actions Bot; com ela um PR só de CI do bot entra sozinho depois do Result. Sem ela o job Self-update é pulado
+        required: false
 
 # Events fired together (opened, ready for review) wait in line; only a new commit replaces the run
 # still going, and never on a push (the group is the run itself, and the flag is off).
@@ -177,3 +180,14 @@ jobs:
         with:
           needs: ${{ toJSON(needs) }}
           allow-skipped: docs, eval, evidence
+
+  # Last job: a CI-only PR from the bot merges itself after Result. Not a required check; Result stays the only one.
+  self-update:
+    name: Self-update
+    needs: [result]
+    if: ${{ success() && github.event_name == 'pull_request' }}
+    permissions:
+      pull-requests: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/self-update.yml@v3
+    secrets:
+      actions-bot-private-key: ${{ secrets.actions-bot-private-key }}

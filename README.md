@@ -1571,8 +1571,8 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
     <th>Descrição</th>
   </tr>
   <tr>
-    <td><a href=".github/workflows/ci-self-update.yml">ci-self-update</a></td>
-    <td>PR só de CI entra sozinho (sem label): autor <code>kings-agent[bot]</code>, só arquivos em <code>.github/</code> e título sem <code>[MAJOR]</code>, <code>[MINOR]</code> ou <code>[PATCH]</code>, o Kings Actions Bot faz o merge direto (squash, usando o bypass do ruleset; o auto-merge do GitHub não o respeita) quando o check <code>pipeline / Result</code> está verde; com o check ainda pendente não faz nada. PR que não se encaixa (outro autor, arquivo fora de <code>.github/</code>, título de release, rascunho) é ignorado em silêncio. O consumidor chama em <code>pull_request</code> (<code>opened</code>, <code>synchronize</code>, <code>reopened</code>, <code>ready_for_review</code>) e em <code>workflow_run</code> do workflow <code>pr</code> (<code>completed</code>), que religa o merge quando o pipeline termina, e passa o secret <code>actions-bot-private-key</code>.</td>
+    <td><a href=".github/workflows/self-update.yml">self-update</a></td>
+    <td>Último job dos pipelines de PR (<code>app</code>, <code>module</code>, <code>assets</code> e <code>docs</code>), depois do <code>Result</code>: um PR só de CI entra sozinho (sem label) quando o autor é <code>kings-agent[bot]</code>, só há arquivos em <code>.github/</code> e o título não tem <code>[MAJOR]</code>, <code>[MINOR]</code> ou <code>[PATCH]</code>. O Kings Actions Bot faz o merge direto (squash, usando o bypass do ruleset; o auto-merge do GitHub não o respeita), e como roda depois do <code>Result</code> verde na mesma execução, não consulta check nenhum. PR que não se encaixa (outro autor, arquivo fora de <code>.github/</code>, título de release, rascunho) é ignorado em silêncio. O consumidor só passa o secret opcional <code>actions-bot-private-key</code> ao pipeline; sem ele o job é pulado. O <code>Result</code> continua o único check exigido, o <code>Self-update</code> não é.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/code-standardize.yml">code-standardize</a></td>

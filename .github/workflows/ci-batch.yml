@@ -1,0 +1,24 @@
+name: ci-batch
+
+on:
+  workflow_call:
+    secrets:
+      actions-bot-private-key:
+        description: Chave privada do GitHub App Kings Actions Bot; é ele quem liga o auto-merge, para o merge disparar os checks da main
+        required: true
+
+permissions: {}
+
+jobs:
+  ci-batch:
+    permissions:
+      pull-requests: read
+    uses: Kings-Platform/KingsActions/.github/workflows/ci-batch.yml@v2
+    with:
+      allowed-authors: kings-agent[bot]
+      label: ci-batch
+      allowed-paths: .github/
+    secrets:
+      # The App id is an organization variable; the reusable workflow takes it as a secret.
+      app-id: ${{ vars.KINGS_ACTIONS_BOT_CLIENT_ID }}
+      app-private-key: ${{ secrets.actions-bot-private-key }}

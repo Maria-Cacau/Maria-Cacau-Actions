@@ -1571,6 +1571,10 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
     <th>Descrição</th>
   </tr>
   <tr>
+    <td><a href=".github/workflows/ci-batch.yml">ci-batch</a></td>
+    <td>PR só de CI entra sozinho: com o label <code>ci-batch</code>, autor <code>kings-agent[bot]</code>, só arquivos em <code>.github/</code> e título sem <code>[MAJOR]</code>, <code>[MINOR]</code> ou <code>[PATCH]</code>, o Kings Actions Bot liga o auto-merge (squash) e ele espera os checks obrigatórios. Se deixar de valer (novo push com outro arquivo, título de release), desliga o auto-merge, tira o label e comenta o motivo. O consumidor chama em <code>pull_request</code> (<code>labeled</code>, <code>synchronize</code>, <code>reopened</code>, <code>ready_for_review</code>) e passa o secret <code>actions-bot-private-key</code>; o repo precisa de <em>Allow auto-merge</em> ligado.</td>
+  </tr>
+  <tr>
     <td><a href=".github/workflows/code-standardize.yml">code-standardize</a></td>
     <td>Ajusta imports (isort) e atualiza o grafo de conhecimento (graphify) do repo consumidor.</td>
   </tr>

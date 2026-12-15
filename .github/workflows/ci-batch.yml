@@ -16,7 +16,6 @@ jobs:
     uses: Kings-Platform/KingsActions/.github/workflows/ci-batch.yml@v2
     with:
       allowed-authors: kings-agent[bot]
-      label: ci-batch
       allowed-paths: .github/
       required-check: pipeline / Result
     secrets:

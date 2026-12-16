@@ -3,6 +3,7 @@ name: self-update
 # The last job of the PR pipelines: a CI-only PR from the bot merges itself once Result succeeded in the
 # same run, so no second workflow has to wait for the checks. A PR that does not qualify exits silently.
 # The Kings Actions Bot does the merge directly, because GitHub auto-merge ignores the ruleset bypass.
+# Each step takes its own kind of PR and leaves the others alone: CI-only goes to the default branch, sync to develop.
 
 on:
   workflow_call:
@@ -40,4 +41,15 @@ jobs:
           pr-number: ${{ github.event.pull_request.number }}
           allowed-authors: kings-agent[bot]
           allowed-paths: .github/
+          github-token: ${{ steps.app.outputs.token }}
+
+      # The sync PR the gitflow-sync workflow opened: only with a merge commit, and only when main already has every commit of it.
+      - name: Merge sync PR
+        if: ${{ env.HAS_KEY == 'true' && github.base_ref == 'develop' }}
+        uses: Kings-Platform/KingsActions/actions/gitflow-sync-merge@v2
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
+          source: main
+          target: develop
+          allowed-authors: kings-actions-bot[bot]
           github-token: ${{ steps.app.outputs.token }}

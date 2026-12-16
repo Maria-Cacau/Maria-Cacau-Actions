@@ -1,13 +1,12 @@
 name: app-regression
 
 # The regression of a release pull request, as one graph:
-#   Scenarios -> Build + Installer -> Regression -> Validate -> Approval -> Result
+#   Scenarios -> Regression -> Approval -> Result
 # This file only orders the jobs and holds the approval. The engine, the scenario tests and the reference images
 # belong to the app: every step runs `<tests-dir>/engine/cli.py` from the checkout of the calling repository.
 # Scenarios decides the scope (only a release/* head does the work), waits for the pre-merge and reads the
-# scenarios live from Notion. Build + Installer is installer-check: it builds, packages and tests the real installer
-# in one job and hands the file over as an artifact.
-# Regression installs that file and drives the app; Validate judges the evidence; Approval is the environment
+# scenarios live from Notion. Regression is one Windows job: it builds, packages and tests the real installer (the
+# steps of installer-check), installs that file, drives the app and validates the evidence. Approval is the environment
 # a person approves after reading the report; Result is the one job to require and is green at once when the
 # pull request is not a release.
 
@@ -128,33 +127,15 @@ jobs:
           path: scenarios
           if-no-files-found: ignore
 
-  # installer-check hands the installer over: an `installer-artifact` input that uploads the .exe under that name,
-  # and the outputs `installer-sha256` and `installer-name` of that file (see the README of this repository).
-  # One job builds and tests the installer, so one card carries both names.
-  build:
-    name: Build + Installer
-    needs: scenarios
-    if: ${{ needs.scenarios.outputs.release == 'true' }}
-    permissions:
-      contents: read
-    uses: Kings-Platform/KingsActions/.github/workflows/installer-check.yml@v2
-    with:
-      app-id: ${{ inputs.app-id }}
-      version: ${{ needs.scenarios.outputs.version }}
-      build-args: build
-      plugins: pyqt6
-      console-mode: disable
-      include-data-dir: '{entry}/assets={entry}/assets'
-      include-package-data: ${{ inputs.include-package-data }}
-      installer-artifact: installer
-      installer-test-user-data-dir: '%USERPROFILE%\.mariacacau'
-      installer-test-app-log: '%USERPROFILE%\.mariacacau\logs.log'
-
+  # One Windows job: the same steps as installer-check (build, package and test the real installer), then the
+  # regression drives that very file from the folder `installer`, and the evidence is validated here too, so no
+  # artifact carries the installer or the regression between jobs.
   regression:
     name: Regression
-    needs: [scenarios, build]
+    needs: scenarios
+    if: ${{ needs.scenarios.outputs.release == 'true' }}
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 105
     permissions:
       contents: read
     defaults:
@@ -167,13 +148,46 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: installer
-          path: installer
-
-      - uses: actions/download-artifact@v8
-        with:
           name: scenarios
           path: scenarios
+
+      - id: build
+        name: app-build
+        uses: Kings-Platform/KingsActions/actions/app-build@v2
+        with:
+          mode: standalone
+          build-args: build
+          plugins: pyqt6
+          console-mode: disable
+          include-data-dir: '{entry}/assets={entry}/assets'
+          include-package-data: ${{ inputs.include-package-data }}
+
+      # The folder the engine reads the installer from.
+      - id: installer
+        name: inno-setup
+        uses: Kings-Platform/KingsActions/actions/inno-setup@v2
+        with:
+          dist-path: ${{ steps.build.outputs.dist-path }}
+          app-name: ${{ steps.build.outputs.app-name }}
+          version: ${{ needs.scenarios.outputs.version }}
+          publisher: ${{ steps.build.outputs.company }}
+          app-id: ${{ inputs.app-id }}
+          output-dir: installer
+
+      - id: previous
+        name: installer-previous
+        uses: Kings-Platform/KingsActions/actions/installer-previous@v2
+
+      - name: installer-test
+        uses: Kings-Platform/KingsActions/actions/installer-test@v2
+        with:
+          setup-path: ${{ steps.installer.outputs.installer-path }}
+          app-name: ${{ steps.build.outputs.app-name }}
+          version: ${{ needs.scenarios.outputs.version }}
+          app-id: ${{ inputs.app-id }}
+          previous-setup: ${{ steps.previous.outputs.setup-path }}
+          user-data-dir: '%USERPROFILE%\.mariacacau'
+          app-log: '%USERPROFILE%\.mariacacau\logs.log'
 
       - uses: actions/setup-python@v7
         with:
@@ -187,8 +201,7 @@ jobs:
         env:
           VERSION: ${{ needs.scenarios.outputs.version }}
           APP_NAME: ${{ inputs.app-name }}
-          INSTALLER_ARTIFACT: installer
-          INSTALLER_SHA256: ${{ needs.build.outputs.installer-sha256 }}
+          INSTALLER_SHA256: ${{ steps.installer.outputs.installer-sha256 }}
 
       - if: ${{ always() }}
         uses: actions/upload-artifact@v7
@@ -196,33 +209,6 @@ jobs:
           name: regression
           path: regression
           if-no-files-found: ignore
-
-  validate:
-    name: Validate
-    needs: [scenarios, regression]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: scenarios
-          path: scenarios
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: regression
-          path: regression
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-
-      - run: python -m pip install -r "$TESTS_DIR/engine/requirements-linux.txt"
 
       - run: python "$TESTS_DIR/engine/cli.py" validate
         env:
@@ -239,11 +225,11 @@ jobs:
 
       - run: python "$TESTS_DIR/engine/cli.py" verdict
 
-  # Reached only when Validate passed. The people the environment of the calling repository lists approve it
+  # Reached only when Regression passed. The people the environment of the calling repository lists approve it
   # after reading the evidence; nothing in this repository approves it.
   approval:
     name: Approval
-    needs: validate
+    needs: regression
     runs-on: ubuntu-latest
     environment: ${{ inputs.approval-environment }}
     permissions: {}
@@ -253,7 +239,7 @@ jobs:
 
   result:
     name: Result
-    needs: [scenarios, build, regression, validate, approval]
+    needs: [scenarios, regression, approval]
     # always(): a failed, cancelled or skipped job upstream must still produce this check.
     if: ${{ always() }}
     runs-on: ubuntu-latest

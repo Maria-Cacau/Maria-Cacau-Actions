@@ -1,0 +1,47 @@
+name: gitflow-sync
+
+# Called on push to main of a repository with a develop: the Kings Actions Bot opens the PR that carries main back
+# into develop. The merge is not here: the PR runs the normal pipeline and its last job (self-update) merges it.
+
+on:
+  workflow_call:
+    inputs:
+      notify:
+        description: Login do GitHub marcado no comentário quando o PR de sync tem conflito
+        required: false
+        type: string
+        default: Gui25Reis
+    secrets:
+      actions-bot-private-key:
+        description: Chave privada do GitHub App Kings Actions Bot, que abre o PR (só um PR aberto por um App dispara o pipeline)
+        required: true
+
+permissions: {}
+
+# One at a time, never cancelled: two pushes in a row must not open the PR twice.
+concurrency:
+  group: gitflow-sync-${{ github.repository }}
+
+jobs:
+  sync:
+    name: Sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - id: app
+        name: App token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.KINGS_ACTIONS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.actions-bot-private-key }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Open sync PR
+        uses: Kings-Platform/KingsActions/actions/gitflow-sync-open@v2
+        with:
+          source: main
+          target: develop
+          labels: CI-CD, no-evidence, gitflow-sync
+          notify: ${{ inputs.notify }}
+          github-token: ${{ steps.app.outputs.token }}

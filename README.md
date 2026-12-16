@@ -1567,7 +1567,7 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/gitflow-sync.yml">gitflow-sync</a></td>
-    <td>Para repo com <code>develop</code>, a cada push na <code>main</code>: o Kings Actions Bot abre o PR <code>main</code> → <code>develop</code> (labels <code>CI-CD</code>, <code>no-evidence</code> e <code>gitflow-sync</code>, que precisam existir no repo). O PR roda o pipeline normal e, com o <code>Result</code> verde, o <code>Self-update</code> faz o merge commit, só se todo commit dele já estiver na <code>main</code>. Com conflito, o bot comenta marcando <code>notify</code> e o PR espera uma pessoa; quem resolve põe um commit novo, então o merge também fica com ela. Se a <code>develop</code> já tem tudo, não faz nada. O bot precisa de bypass nos rulesets da <code>develop</code>.</td>
+    <td>Para repo com <code>develop</code>, a cada push na <code>main</code>: o Kings Actions Bot abre o PR <code>main</code> → <code>develop</code> (labels <code>CI-CD</code>, <code>no-evidence</code> e <code>gitflow-sync</code>, que precisam existir no repo). O PR roda o pipeline normal e, com o <code>Result</code> verde, o <code>Self-update</code> faz o merge commit, só se todo commit dele já estiver na <code>main</code>. Com conflito, o bot comenta marcando <code>notify</code> (padrão: o time <code>Maria-Cacau/admin</code>) e o PR espera uma pessoa; quem resolve põe um commit novo, então o merge também fica com ela. Se a <code>develop</code> já tem tudo, não faz nada. O bot precisa de bypass nos rulesets da <code>develop</code>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/code-standardize.yml">code-standardize</a></td>

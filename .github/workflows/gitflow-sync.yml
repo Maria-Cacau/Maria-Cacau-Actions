@@ -7,10 +7,10 @@ on:
   workflow_call:
     inputs:
       notify:
-        description: Login do GitHub marcado no comentário quando o PR de sync tem conflito
+        description: Login ou time (org/time) marcado no comentário quando o PR de sync tem conflito
         required: false
         type: string
-        default: Gui25Reis
+        default: Maria-Cacau/admin
     secrets:
       actions-bot-private-key:
         description: Chave privada do GitHub App Kings Actions Bot, que abre o PR (só um PR aberto por um App dispara o pipeline)

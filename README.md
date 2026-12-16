@@ -1304,7 +1304,8 @@ jobs:
     permissions:
       contents: read
       checks: read
-    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-regression.yml@v2
+      pull-requests: write   # comentário com o link das evidências; sem ela o workflow não inicia
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-regression.yml@v3
     with:
       app-id: D68E7972-373F-4899-9F20-06DF1460B5F2
       include-package-data: tzdata mc_designsystem
@@ -1333,6 +1334,10 @@ do [repo do app](https://github.com/Maria-Cacau/Maria-Cacau-App). O workflow que
 
 **Evidência:** o artefato `evidencias-<versão>` traz `index.html` e os `<id>.html` (abrem com duplo clique, imagens e GIF embutidos), `results.json`, os GIFs, as imagens, `installer.json`
 (arquivo, versão, sha256, run, SHA da head e tree do instalador testado) e `SHA256SUMS`. A `main` não usa esse arquivo: o `app-distribution` compila o instalador de novo no merge.
+
+**Link no navegador:** o relatório inteiro também sobe como um arquivo só, `evidencias-regressao-<versão>-<nº do run>.html`, que o
+GitHub abre sem baixar (pede login). O link fica no resumo do run e em um comentário único do PR, com uma linha por rodada,
+da mais nova para a mais antiga, inclusive as que falharam. Fica disponível por 90 dias.
 
 ## Testes de UI (snapshots)
 

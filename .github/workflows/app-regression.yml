@@ -138,6 +138,9 @@ jobs:
     timeout-minutes: 105
     permissions:
       contents: read
+      pull-requests: write
+    env:
+      REPORT: evidencias-regressao-${{ needs.scenarios.outputs.version }}-${{ github.run_number }}.html
     defaults:
       run:
         shell: bash
@@ -224,6 +227,32 @@ jobs:
           if-no-files-found: ignore
 
       - run: python "$TESTS_DIR/engine/cli.py" verdict
+
+      # The report in one file: without the .zip, GitHub opens it in the browser. The artifact takes the name of the file.
+      - if: ${{ always() && hashFiles(format('evidencias-{0}.html', needs.scenarios.outputs.version)) != '' }}
+        run: mv "evidencias-$VERSION.html" "$REPORT"
+        env:
+          VERSION: ${{ needs.scenarios.outputs.version }}
+
+      - id: report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.REPORT }}
+          archive: false
+          if-no-files-found: ignore
+          retention-days: 90
+
+      # The link only helps the reader: a refused comment must not fail a good regression, and the summary has it anyway.
+      - if: ${{ always() }}
+        continue-on-error: true
+        uses: Kings-Platform/KingsActions/actions/artifact-link@v2
+        with:
+          url: ${{ steps.report.outputs.artifact-url }}
+          text: "Evidências da regressão - ${{ needs.scenarios.outputs.version }} - #${{ github.run_number }}${{ github.run_attempt != '1' && format('.{0}', github.run_attempt) || '' }}"
+          title: Evidências da regressão
+          key: regression
+          status: ${{ job.status }}
 
   # Reached only when Regression passed. The people the environment of the calling repository lists approve it
   # after reading the evidence; nothing in this repository approves it.

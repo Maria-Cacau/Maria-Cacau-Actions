@@ -426,7 +426,7 @@ nada é cancelado.
 
 | Input | Pipeline | Padrão | O que faz |
 |---|---|---|---|
-| `pr-title` | ambos | `false` | `true` exige o tipo de release no título. O `check_pr.py` lê essa linha no `pr.yml` do consumidor |
+| `pr-title` | ambos | `false` | `true` exige o tipo de release no título do PR para a branch padrão; nas outras bases (`epic/*`, `develop`, branch de outro PR) ele não é cobrado. O `check_pr.py` lê essa linha no `pr.yml` do consumidor |
 | `links`, `lint` | docs | `true` | Liga o `links` e o `markdownlint` |
 | `paths`, `exclude` | docs | `**/*.md`, vazio | Globs dos Markdown a conferir e a pular, um por linha |
 | `model` | docs | `haiku` | Modelo do eval; `sonnet` é mais forte e mais caro |
@@ -643,7 +643,7 @@ job que depende dele:
 
 | Input | Padrão | O que faz |
 |---|---|---|
-| `pr-title` | `false` | `true` exige o tipo de release no título. O `check_pr.py` lê essa linha no `pr.yml` do consumidor |
+| `pr-title` | `false` | `true` exige o tipo de release no título do PR para a branch padrão; nas outras bases (`epic/*`, `develop`, branch de outro PR) ele não é cobrado. O `check_pr.py` lê essa linha no `pr.yml` do consumidor |
 | `dev-dependency-check` | `true` | Falha o PR para `main` ou `release/*` se o `pyproject.toml` fixa pré-release |
 | `extra-patterns` | vazio | Regexes extras de pré-release, uma por linha |
 | `ruff-version` | `0.17.7` | Versão do ruff do `Lint` |
@@ -927,7 +927,7 @@ dispara **uma** execução, não uma por label (o `pre-merge` de hoje também es
 
 | Input | Padrão | O que faz |
 |---|---|---|
-| `pr-title` | `false` | `true` exige o tipo de release no título. O app deixa desligado: os títulos dele não têm tipo |
+| `pr-title` | `false` | `true` exige o tipo de release no título do PR para a branch padrão; nas outras bases (`epic/*`, `develop`, branch de outro PR) ele não é cobrado. O app deixa desligado: os títulos dele não têm tipo |
 | `dev-dependency-check` | `true` | Falha o PR para `main` ou `release/*` se o `pyproject.toml` fixa pré-release |
 | `extra-patterns` | vazio | Regexes extras de pré-release, uma por linha |
 | `ruff` | `true` | Roda o `ruff check` no pacote, no `Lint` |

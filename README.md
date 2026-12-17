@@ -1454,7 +1454,7 @@ Mudança de CI se faz **aqui**: um PR aprovado neste repo chega a todos.
 |---|---|
 | Mudar a CI de um ou mais repositórios | Editar os arquivos em `callers/<repo>/.github/` e abrir um PR aqui |
 | Remover um workflow | Apagar o arquivo em `callers/` |
-| Incluir um repositório | Criar a pasta com os arquivos **iguais** aos que ele tem hoje. Ele precisa das labels `CI-CD` e `no-evidence` e de um pipeline com `Self-update` |
+| Incluir um repositório | Criar a pasta com os arquivos **iguais** aos que ele tem hoje e pôr o nome em `repositories` no `ci-distribute.yml`. Ele precisa das labels `CI-CD` e `no-evidence` e de um pipeline com `Self-update` |
 | Tirar um repositório | Apagar a pasta inteira: os arquivos ficam lá, só deixam de ser atualizados |
 | Tentar de novo | Rodar o workflow `ci-distribute` à mão |
 

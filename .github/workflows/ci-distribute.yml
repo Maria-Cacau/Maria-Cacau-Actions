@@ -37,6 +37,8 @@ jobs:
           client-id: ${{ vars.KINGS_ACTIONS_BOT_CLIENT_ID }}
           private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
+          # This repository (the report comment) and each folder of callers/: the token reaches nothing else.
+          repositories: Maria-Cacau-Actions, Maria-Cacau-App, Maria-Cacau-Docs, MC-Assets, MC-DesignSystem
           permission-contents: write
           permission-pull-requests: write
           permission-workflows: write

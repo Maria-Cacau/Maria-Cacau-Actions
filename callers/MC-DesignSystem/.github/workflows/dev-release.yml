@@ -1,0 +1,30 @@
+name: dev-release
+
+# Dev release: manual run on any branch, tag X.Y.Z-dev.N, GitHub pre-release with the wheel attached.
+# Not published to PyPI; the app installs it from the pre-release.
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Próxima versão a partir da última release (major para dev release de épica)"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      skip-ci:
+        description: "Pular o CI: gera a versão sem rodar os testes; a pré-release avisa"
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  dev-release:
+    permissions:
+      contents: write
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/module-dev-release.yml@v3
+    with:
+      qt: true
+      bump: ${{ inputs.bump }}
+      skip-ci: ${{ inputs.skip-ci }}
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}

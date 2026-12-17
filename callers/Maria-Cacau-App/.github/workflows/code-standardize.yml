@@ -1,0 +1,18 @@
+name: code-standardize
+
+on:
+  push:
+    branches: [develop, 'epic/**']
+    paths: ['maria_cacau/**/*.py']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  standardize:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/code-standardize.yml@v3
+    with:
+      path: '.'
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}

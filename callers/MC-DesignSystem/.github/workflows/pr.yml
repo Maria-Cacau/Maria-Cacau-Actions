@@ -1,0 +1,28 @@
+name: pr
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  pipeline:
+    # Nothing starts on a draft: marking the PR ready for review starts the run, and so does doing it again.
+    if: ${{ github.event.pull_request.draft != true }}
+    permissions:
+      actions: write
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/module-pipeline.yml@v3
+    with:
+      pr-title: true
+      dev-dependency-check: true
+      qt: true
+      site: true
+      snapshot-qt-platform: windows
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}
+      notion-sync-token: ${{ secrets.NOTION_EVIDENCE_SYNC_TOKEN }}
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}

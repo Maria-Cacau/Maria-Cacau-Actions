@@ -11,6 +11,8 @@ Wrappers finos dos workflows de CI da organização Maria Cacau. O que cada um f
   script.
 - **Idioma:** README e `description` de input em português; comentários de workflow em inglês (o porquê técnico, sem
   citar card nem sessão).
+- **CI de outro repositório se muda aqui**, em `callers/<repo>/`, nunca direto lá: o `ci-distribute` abre os PRs depois do
+  merge. Seção "CI dos repositórios (callers)" do README.
 - **Consumidor sempre `@vN`**, nunca `@main` nem versão exata.
 - **`permissions` mínimo por job**; `permissions: {}` no topo do workflow.
 - **Um PR dispara um workflow só** (`pr.yml` do consumidor); em rascunho nada roda. A exceção é o PR do app para a

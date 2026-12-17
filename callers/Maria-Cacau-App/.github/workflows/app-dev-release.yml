@@ -1,0 +1,42 @@
+name: app-dev-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Próxima versão a partir da última release (major para dev release de épica)"
+        required: false
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      clear-cache:
+        description: "Limpar o cache do Nuitka antes de rodar (rebuild limpo)"
+        required: false
+        type: boolean
+        default: false
+      skip-ci:
+        description: "Pular o CI: gera a versão sem rodar os testes; a pré-release avisa"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  app-dev-release:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-dev-release.yml@v3
+    with:
+      bump: ${{ inputs.bump }}
+      clear-cache: ${{ inputs.clear-cache }}
+      ci: true
+      skip-ci: ${{ inputs.skip-ci }}
+      installer: true
+      # Identifica o app no Windows: é o que faz a versão nova instalar por cima da antiga. Nunca muda.
+      app-id: D68E7972-373F-4899-9F20-06DF1460B5F2
+      # Arquivos de dados que o Nuitka não acha sozinho; sem eles o build passa e o app não abre.
+      include-package-data: tzdata mc_designsystem
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+      release-signing-key: ${{ secrets.RELEASE_SIGNING_KEY }}

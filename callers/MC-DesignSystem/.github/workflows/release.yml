@@ -1,0 +1,75 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release-type:
+        description: Tipo da release numa execução manual (no push, vem do título do PR)
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    permissions:
+      contents: write
+      pull-requests: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/module-release.yml@v3
+    with:
+      release-type: ${{ inputs.release-type }}
+      qt: true
+
+  # Os dois jobs de deploy rodam em paralelo depois da release; o nome mostrado no grafo é o do job.
+  publish:
+    name: deploy / package
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/mc-designsystem/${{ needs.release.outputs.version }}/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          skip-existing: true     # um re-run não pode falhar numa versão que já está no PyPI
+      - name: Announce the published URL
+        run: echo "::notice title=deploy / package::Published ${VERSION} at ${PACKAGE_URL}"
+        shell: bash
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          PACKAGE_URL: https://pypi.org/project/mc-designsystem/${{ needs.release.outputs.version }}/
+
+  # Monta o site a partir da tag e publica no GitHub Pages. Windows, o mesmo runner dos snapshots,
+  # para as imagens que o site desenha usarem as mesmas fontes.
+  site:
+    name: deploy / site
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: windows-2025
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page-url }}
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+      pages: write
+      id-token: write
+    steps:
+      - id: site
+        uses: Maria-Cacau/Maria-Cacau-Actions/actions/module-site-publish@v3
+        with:
+          tag: ${{ needs.release.outputs.tag }}

@@ -1,11 +1,12 @@
 name: main
 
-# Delivery graph: ci -> release -> deploy. The release type travels in the squash commit subject,
+# Delivery graph: ci -> release -> deploy -> distribute. The release type travels in the squash commit subject,
 # which is the PR title (`[KTK-1][MINOR] Tipo - Área: texto`), so there is no version file to bump.
 #   ci       pipeline.yml (Verify and Tests) on the pushed commit; a failing check never releases.
 #   release  reads the type from the squash subject first and ends green with released=false when
 #            there is nothing to release; otherwise tags the commit and creates the GitHub Release.
 #   deploy   moves the major tag to the new release.
+#   distribute  starts ci-distribute.yml, also when there was nothing to release.
 
 on:
   push:
@@ -108,3 +109,15 @@ jobs:
         uses: Kings-Platform/KingsActions/actions/git/major-tag-move@v2
         with:
           version: ${{ needs.release.outputs.version }}
+
+  distribute:
+    needs: [release, deploy]
+    if: ${{ !cancelled() && needs.release.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.deploy.result) }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start the distribution
+        run: gh workflow run ci-distribute.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

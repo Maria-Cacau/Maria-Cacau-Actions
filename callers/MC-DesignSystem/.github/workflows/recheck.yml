@@ -1,0 +1,20 @@
+name: recheck
+
+# Re-runs the title or the evidence check of pr.yml when an edit of the PR changes its verdict.
+# Never a required check.
+on:
+  pull_request:
+    types: [edited]
+
+permissions: {}
+
+jobs:
+  recheck:
+    # A draft has no run of pr.yml to re-run.
+    if: ${{ github.event.pull_request.draft != true }}
+    permissions:
+      actions: write
+      pull-requests: read
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/recheck.yml@v3
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}

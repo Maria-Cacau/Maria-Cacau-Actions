@@ -22,6 +22,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 - [Testes de UI (snapshots)](#testes-de-ui-snapshots)
 - [Instalador do app](#instalador-do-app)
 - [Escrita como Kings Actions Bot](#escrita-como-kings-actions-bot)
+- [CI dos repositórios (callers)](#ci-dos-repositórios-callers)
 - [Versionamento](#versionamento)
 - [Validação](#validação)
 - [Testes](#testes)
@@ -32,9 +33,10 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 | Caminho | O que é |
 |---|---|
 | `.github/workflows/` | Wrappers (`on: workflow_call`) que chamam o workflow de mesmo nome do [KingsActions](https://github.com/Kings-Platform/KingsActions) (`@v2`) com os valores da Maria Cacau. O contrato (inputs, outputs) é o que os repos consumidores usam e não muda |
+| `callers/<repo>/` | Cópia oficial dos arquivos de CI de cada repositório. Ver [CI dos repositórios (callers)](#ci-dos-repositórios-callers) |
 | `actions/assets-generate/` | Composite Action que roda o gerador do módulo de assets. Ver [Módulo de assets](#módulo-de-assets) |
 | `actions/docs-check/` | Composite Action da checagem de ajuda do PR do app: regra de labels e build do site. Ver [Pipeline de PR: app](#pipeline-de-pr-app) |
-| `.github/workflows/main.yml`, `pr.yml`, `pipeline.yml` | CI do próprio repo. O `pipeline.yml` é um grafo só, `Verify` (título do PR e auditoria dos workflows) → `Tests` (Bats) → `Result`; o `pr.yml` o chama só em PR pronto para review (em draft nada roda) e o único check a exigir é `pipeline / Result`; o `title-recheck.yml` roda `Verify` de novo quando uma edição do título muda o veredito. A cada merge na `main`, o `main.yml` roda `ci` (o `pipeline.yml`) → `release` (versão pelo título do PR) → `deploy` (move a tag de major) |
+| `.github/workflows/main.yml`, `pr.yml`, `pipeline.yml` | CI do próprio repo. O `pipeline.yml` é um grafo só, `Verify` (título do PR e auditoria dos workflows) → `Tests` (Bats) → `Result`; o `pr.yml` o chama só em PR pronto para review (em draft nada roda) e o único check a exigir é `pipeline / Result`; o `title-recheck.yml` roda `Verify` de novo quando uma edição do título muda o veredito. A cada merge na `main`, o `main.yml` roda `ci` (o `pipeline.yml`) → `release` (versão pelo título do PR) → `deploy` (move a tag de major) → `distribute` (inicia o `ci-distribute.yml`) |
 | `zizmor.yml` | Política do zizmor: actions do GitHub e do KingsActions por tag, o resto por hash |
 
 As actions próprias são a `assets-generate` e a `docs-check`: as demais Composite Actions e a lógica de build/release
@@ -1443,6 +1445,25 @@ jobs:
 > do repo consumidor precisa estar na `main` para o checkbox funcionar. O aceite roda o código de
 > teste da branch do PR com o token do bot, por isso só quem tem permissão de escrita o dispara.
 
+## CI dos repositórios (callers)
+
+A pasta `callers/<repo>/` guarda a cópia oficial dos arquivos de CI de cada repositório, no mesmo caminho que eles têm lá.
+Mudança de CI se faz **aqui**: um PR aprovado neste repo chega a todos.
+
+| Quero | Como |
+|---|---|
+| Mudar a CI de um ou mais repositórios | Editar os arquivos em `callers/<repo>/.github/` e abrir um PR aqui |
+| Remover um workflow | Apagar o arquivo em `callers/` |
+| Incluir um repositório | Criar a pasta com os arquivos **iguais** aos que ele tem hoje. Ele precisa das labels `CI-CD` e `no-evidence` e de um pipeline com `Self-update` |
+| Tirar um repositório | Apagar a pasta inteira: os arquivos ficam lá, só deixam de ser atualizados |
+| Tentar de novo | Rodar o workflow `ci-distribute` à mão |
+
+Depois do merge e da release, o `ci-distribute` abre um PR em cada repositório com diferença. O PR roda o pipeline de lá e,
+com o `Result` verde, o `Self-update` faz o merge. Onde há `develop`, o `gitflow-sync` leva a mudança da `main` para ela.
+
+O que não entrar em 30 minutos vira um comentário no PR daqui, marcando `Maria-Cacau/admin`. Arquivo alterado direto no
+repositório também: o bot não sobrescreve, só avisa. Para resolver, traga a mudança para `callers/` ou desfaça lá.
+
 ## Versionamento
 
 Repositório **trunk-based** — sem branch `develop`, tudo flui direto pra `main` via PR. Releases
@@ -1563,7 +1584,11 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/self-update.yml">self-update</a></td>
-    <td>Último job dos pipelines de PR (<code>app</code>, <code>module</code>, <code>assets</code> e <code>docs</code>), depois do <code>Result</code>: um PR só de CI entra sozinho (sem label) quando o autor é <code>kings-agent[bot]</code>, só há arquivos em <code>.github/</code> e o título não tem <code>[MAJOR]</code>, <code>[MINOR]</code> ou <code>[PATCH]</code>. O Kings Actions Bot faz o merge direto (squash, usando o bypass do ruleset; o auto-merge do GitHub não o respeita), e como roda depois do <code>Result</code> verde na mesma execução, não consulta check nenhum. PR que não se encaixa (outro autor, arquivo fora de <code>.github/</code>, título de release, rascunho) é ignorado em silêncio. O consumidor só passa o secret opcional <code>actions-bot-private-key</code> ao pipeline; sem ele o job é pulado. O <code>Result</code> continua o único check exigido, o <code>Self-update</code> não é. O mesmo job também faz o merge do PR de sync aberto pelo <code>gitflow-sync</code>.</td>
+    <td>Último job dos pipelines de PR (<code>app</code>, <code>module</code>, <code>assets</code> e <code>docs</code>), depois do <code>Result</code>: um PR só de CI entra sozinho (sem label) quando o autor é <code>kings-agent[bot]</code> ou <code>kings-actions-bot[bot]</code>, só há arquivos em <code>.github/</code> e o título não tem <code>[MAJOR]</code>, <code>[MINOR]</code> ou <code>[PATCH]</code>. O Kings Actions Bot faz o merge direto (squash, usando o bypass do ruleset; o auto-merge do GitHub não o respeita), e como roda depois do <code>Result</code> verde na mesma execução, não consulta check nenhum. PR que não se encaixa (outro autor, arquivo fora de <code>.github/</code>, título de release, rascunho) é ignorado em silêncio. O consumidor só passa o secret opcional <code>actions-bot-private-key</code> ao pipeline; sem ele o job é pulado. O <code>Result</code> continua o único check exigido, o <code>Self-update</code> não é. O mesmo job também faz o merge do PR de sync aberto pelo <code>gitflow-sync</code>.</td>
+  </tr>
+  <tr>
+    <td><a href=".github/workflows/ci-distribute.yml">ci-distribute</a></td>
+    <td>Leva os arquivos de <code>callers/</code> para os repositórios, um PR do Kings Actions Bot em cada um. Roda depois de cada merge na <code>main</code> deste repo. Ver <a href="#ci-dos-repositórios-callers">CI dos repositórios (callers)</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/gitflow-sync.yml">gitflow-sync</a></td>

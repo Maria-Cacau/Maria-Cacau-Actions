@@ -1,0 +1,75 @@
+name: regression-accept
+
+# Accepts the images of a Regression run as the references of the release: copies them over the references folder and
+# commits them to the release branch, so the pull request shows them as a diff to review.
+# Start it on the release branch (Run workflow, branch release/X.Y.Z) with the id of the Regression run.
+# It approves nothing: the Approval environment of the regression stays a person's.
+on:
+  workflow_dispatch:
+    inputs:
+      run-id:
+        description: Id of the Regression run whose images are accepted
+        required: true
+        type: string
+      ids:
+        description: Scenario ids to accept, separated by spaces (empty = every scenario of the run)
+        required: false
+        type: string
+        default: ''
+
+# Two accepts into one branch must not overlap.
+concurrency:
+  group: regression-accept-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  PYTHONUTF8: '1'
+  TESTS_DIR: tests/regression
+  # The one place of the reference images, also read by the `references-dir` input of regression.yml (empty there = this).
+  REFERENCES_DIR: tests/regression/references
+
+jobs:
+  accept:
+    name: Accept references
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - id: bot
+        uses: Kings-Platform/KingsActions/actions/git/bot-token@v2
+        with:
+          client-id: ${{ vars.KINGS_ACTIONS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+
+      # Pushes later with the persisted checkout credentials: the snapshot-commit step.
+      - uses: actions/checkout@v7  # zizmor: ignore[artipacked]
+        with:
+          token: ${{ steps.bot.outputs.token }}
+          ref: ${{ github.ref_name }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: regression
+          path: regression-run
+          run-id: ${{ inputs.run-id }}
+          github-token: ${{ github.token }}
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - run: python "$TESTS_DIR/engine/cli.py" accept
+        env:
+          HEAD_REF: ${{ github.ref_name }}
+          RUN_DIR: regression-run
+          RUN_ID: ${{ inputs.run-id }}
+          GH_TOKEN: ${{ github.token }}
+          IDS: ${{ inputs.ids }}
+
+      - uses: Kings-Platform/KingsActions/actions/snapshot-commit@v2
+        with:
+          baselines: ${{ env.REFERENCES_DIR }}
+          message: "chore: accept the regression references of run ${{ inputs.run-id }}"

@@ -1,0 +1,14 @@
+name: gitflow-sync
+
+# Every push to main goes back to develop: the Kings Actions Bot opens the PR and, with the checks green, merges it.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  gitflow-sync:
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/gitflow-sync.yml@v3
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}

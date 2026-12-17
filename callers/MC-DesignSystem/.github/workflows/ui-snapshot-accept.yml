@@ -1,0 +1,23 @@
+name: ui-snapshot-accept
+
+# issue_comment always runs this file from the default branch, so it must live on main.
+# The called workflow's guard only acts for a write-access actor, on a same-repo PR branch that is
+# not main/develop/epic, and only on the bot's own comment.
+on:
+  issue_comment:  # zizmor: ignore[dangerous-triggers]
+    types: [edited]
+
+permissions: {}
+
+jobs:
+  accept:
+    if: ${{ github.event.issue.pull_request }}
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/ui-snapshot-accept.yml@v3
+    with:
+      qt-platform: windows
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}

@@ -1,0 +1,50 @@
+name: ci-distribute
+
+# callers/<repo>/ holds the official CI files of each repository. The Kings Actions Bot opens one PR per repository
+# that differs, and each repository's own pipeline merges it (self-update). The main workflow dispatches this one once
+# the release is out, because a caller may use something the new version brings. Run by hand to try again.
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+# One at a time, never cancelled. Apart from the release, which must not wait for the pipelines of the other repositories.
+concurrency:
+  group: ci-distribute
+
+jobs:
+  distribute:
+    name: Distribute
+    # Only what was approved goes out.
+    if: ${{ github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # The whole history tells an earlier official version from a change made directly in the repository.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: app
+        name: App token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.KINGS_ACTIONS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      - name: Distribute
+        uses: Kings-Platform/KingsActions/actions/ci-distribute@v2
+        with:
+          title: '[NONE] CI: workflows atualizados pelo Maria-Cacau-Actions'
+          labels: CI-CD, no-evidence
+          notify: Maria-Cacau/admin
+          github-token: ${{ steps.app.outputs.token }}

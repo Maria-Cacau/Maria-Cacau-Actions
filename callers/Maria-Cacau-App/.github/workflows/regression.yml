@@ -1,0 +1,31 @@
+name: regression
+
+# The regression of a release: only a pull request to main from a release/* branch does the work; any other
+# pull request ends with Result green at once. Result is the check to require on main.
+# The engine and the scenarios are in tests/regression of this repository; the reusable workflow runs them from here.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  regression:
+    # A draft runs nothing, so Result is not reported and cannot pass; leaving draft starts the run.
+    if: ${{ !github.event.pull_request.draft }}
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: write  # the comment with the link of the evidence
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-regression.yml@v3
+    with:
+      # Identifies the app to Windows; the same value as app-distribution.yml. It never changes.
+      app-id: D68E7972-373F-4899-9F20-06DF1460B5F2
+      include-package-data: tzdata mc_designsystem
+      # Essential scenarios that still have no test: listed in the report, not a failure. Any other one without a test fails.
+      allowed-missing: MCBDD-87 MCBDD-88 MCBDD-89 MCBDD-90 MCBDD-91 MCBDD-92 MCBDD-93 MCBDD-94 MCBDD-108
+      # Where the accepted reference images are. Empty = tests/regression/references; the same place as regression-accept.yml.
+      references-dir: ''
+    secrets:
+      notion-token: ${{ secrets.NOTION_EVIDENCE_TOKEN }}

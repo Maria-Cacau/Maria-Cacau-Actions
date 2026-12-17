@@ -39,7 +39,7 @@ jobs:
         uses: Kings-Platform/KingsActions/actions/ci-self-update@v2
         with:
           pr-number: ${{ github.event.pull_request.number }}
-          allowed-authors: kings-agent[bot]
+          allowed-authors: kings-agent[bot], kings-actions-bot[bot]
           allowed-paths: .github/
           github-token: ${{ steps.app.outputs.token }}
 

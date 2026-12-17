@@ -1,0 +1,9 @@
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        # First-party reusable workflows are consumed by their moving major tag on purpose.
+        Maria-Cacau/*: ref-pin
+        Kings-Platform/*: ref-pin
+        actions/*: ref-pin
+        "*": hash-pin

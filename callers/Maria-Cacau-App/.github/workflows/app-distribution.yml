@@ -1,0 +1,48 @@
+name: app-distribution
+
+on:
+  push:
+    branches: [main]
+    paths: ['pyproject.toml']
+  workflow_dispatch:
+    inputs:
+      clear-cache:
+        description: "Limpar o cache do Nuitka antes de rodar (rebuild limpo)"
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  app-distribution:
+    permissions:
+      contents: write
+      pull-requests: read
+      actions: write
+    uses: Maria-Cacau/Maria-Cacau-Actions/.github/workflows/app-distribution.yml@v3
+    with:
+      clear-cache: ${{ inputs.clear-cache || false }}
+      # The .exe is only built after the tests, when the version changed. There is no way to skip it.
+      ci: true
+      installer: true
+      # Identifica o app no Windows: é o que faz a versão nova instalar por cima da antiga. Nunca muda.
+      app-id: D68E7972-373F-4899-9F20-06DF1460B5F2
+      # Arquivos de dados que o Nuitka não acha sozinho; sem eles o build passa e o app não abre.
+      include-package-data: tzdata mc_designsystem
+    secrets:
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+      release-signing-key: ${{ secrets.RELEASE_SIGNING_KEY }}
+
+  # The help site of the version just released, built from its tag.
+  deploy:
+    needs: app-distribution
+    if: needs.app-distribution.outputs.released == 'true'
+    permissions:
+      contents: read
+      pull-requests: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/site-publish.yml
+    with:
+      ref: ${{ needs.app-distribution.outputs.tag }}

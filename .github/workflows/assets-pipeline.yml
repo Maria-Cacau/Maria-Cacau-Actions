@@ -9,7 +9,7 @@ on:
   workflow_call:
     inputs:
       pr-title:
-        description: "'true' também exige o tipo de release no título do PR (ex.: [KTK-1][MINOR] Título)"
+        description: "'true' também exige o tipo de release no título do PR para a branch padrão (ex.: [KTK-1][MINOR] Título); nas outras bases ele não é cobrado"
         required: false
         type: boolean
         default: false
@@ -88,8 +88,9 @@ jobs:
           persist-credentials: false
 
       # The step name is read by the pr-title-recheck action to tell a title failure from the others.
+      # Only a PR into the default branch makes a version: elsewhere the release type is not asked for.
       - name: PR title
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' && inputs.pr-title }}
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' && inputs.pr-title && github.base_ref == github.event.repository.default_branch }}
         uses: Kings-Platform/KingsActions/actions/pr-title-check@v2
         with:
           title: ${{ github.event.pull_request.title }}

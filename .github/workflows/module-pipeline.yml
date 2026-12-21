@@ -1,7 +1,7 @@
 name: module-pipeline
 
-# One graph for a Python UI module: Verify (PR title, dev dependency check, workflow audit) -> Lint (ruff,
-# pylint) -> Tests; Snapshot, Site (opt-in) and Evidence wait only for Verify -> Result. Tests is the matrix of
+# One graph for a Python module: Verify (PR title, dev dependency check, workflow audit) -> Lint (ruff,
+# pylint, OpenAPI when the module has a spec) -> Tests; Snapshot, Site (opt-in) and Evidence wait only for Verify -> Result. Tests is the matrix of
 # python-module-ci written out as a job: calling python-module-ci would add its own concurrency group, which
 # cancels a run on any event of the PR, not only on a new commit. Snapshot is the ui-snapshot wrapper, so a
 # module without snapshot tests skips it. Result is the one job to require.
@@ -104,6 +104,11 @@ on:
         required: false
         type: string
         default: offscreen
+      openapi:
+        description: "Caminho da spec OpenAPI que o Lint confere com o Redocly (vazio = pula)"
+        required: false
+        type: string
+        default: ''
       site:
         description: "'true' também monta o site de documentação, sem publicar (python -m docs_site, com os textos da wiki)"
         required: false
@@ -235,6 +240,13 @@ jobs:
         if: ${{ !cancelled() && steps.python.outcome == 'success' && hashFiles('pylintrc.toml') == '' }}
         run: echo "::notice title=Pylint::pylintrc.toml not found in the repository; pylint skipped"
         shell: bash
+
+      # Only a module that serves an API has a spec; the others leave the input empty.
+      - name: OpenAPI lint
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && inputs.openapi != '' }}
+        uses: Kings-Platform/KingsActions/actions/openapi-lint@v2
+        with:
+          spec: ${{ inputs.openapi }}
 
   tests:
     name: Tests

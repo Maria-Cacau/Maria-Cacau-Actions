@@ -560,7 +560,7 @@ flowchart LR
 
 | Workflow | Para quê |
 |---|---|
-| [`module-pipeline`](.github/workflows/module-pipeline.yml) | Módulo Python: `Verify`, `Lint`, `Tests`, `Snapshot`, `Site` (opcional), `Evidence` e `Result` |
+| [`module-pipeline`](.github/workflows/module-pipeline.yml) | Módulo Python: `Verify`, `Lint` (com a spec OpenAPI quando `openapi` aponta para ela), `Tests`, `Snapshot`, `Site` (opcional), `Evidence` e `Result` |
 
 O `recheck`, o `evidence-sweep` e o `evidence` são os mesmos do [pipeline de docs e assets](#pipeline-de-pr-docs-e-assets).
 

@@ -1,5 +1,10 @@
 name: code-standardize
 
+# Sorts the imports with Ruff, optionally formats with Ruff, refreshes the graphify graph and commits the result
+# as the Kings Actions Bot. The caller picks the triggers: a push to a branch that the bot may write to
+# (develop, epic/**), or a pull request into main, where the commit lands on the PR's own branch before the merge.
+# The bot's push starts CI again; the next run finds nothing to change, so it does not loop.
+
 on:
   workflow_call:
     inputs:
@@ -8,6 +13,11 @@ on:
         required: false
         default: '.'
         type: string
+      format:
+        description: "'true' também formata os arquivos com o ruff format (o arquivo inteiro, estilo Black)"
+        required: false
+        default: false
+        type: boolean
     secrets:
       actions-bot-private-key:
         description: Chave privada do GitHub App Kings Actions Bot; sem ela as escritas (push, tag, release, PR) usam o token padrão e esbarram nos rulesets
@@ -17,10 +27,55 @@ permissions: {}
 
 jobs:
   standardize:
+    # A fork's PR gets no secrets and its branch is not ours to push to.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
     permissions:
       contents: write
-    uses: Kings-Platform/KingsActions/.github/workflows/code-standardize.yml@v2
-    with:
-      path: ${{ inputs.path }}
-    secrets:
-      actions-bot-private-key: ${{ secrets.actions-bot-private-key }}
+    steps:
+      - id: bot
+        name: bot-token
+        uses: Kings-Platform/KingsActions/actions/git/bot-token@v2
+        with:
+          client-id: ${{ vars.KINGS_ACTIONS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.actions-bot-private-key }}
+
+      # On a branch, not the PR's merge ref, so commit-bot can push; it pushes with these persisted credentials.
+      - uses: actions/checkout@v7  # zizmor: ignore[artipacked]
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          token: ${{ steps.bot.outputs.token }}
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - id: imports
+        name: Imports
+        uses: Kings-Platform/KingsActions/actions/python-ruff-imports@v2
+        with:
+          path: ${{ inputs.path }}
+
+      - id: format
+        name: Format
+        if: ${{ inputs.format }}
+        uses: Kings-Platform/KingsActions/actions/python-ruff-format@v2
+        with:
+          path: ${{ inputs.path }}
+
+      - id: graphify
+        name: graphify-update
+        uses: Kings-Platform/KingsActions/actions/graphify-update@v2
+        with:
+          path: ${{ inputs.path }}
+
+      - name: Summary
+        uses: Kings-Platform/KingsActions/actions/git/actions-notice@v2
+        with:
+          title: Summary
+          message: "imports: ${{ steps.imports.outputs.count }} | format: ${{ steps.format.outputs.count || 'off' }} | graphify: ${{ steps.graphify.outputs.count }} file(s)"
+
+      - name: commit-bot
+        uses: Kings-Platform/KingsActions/actions/git/commit-bot@v2
+        with:
+          message: "chore: ruff + graphify"

@@ -1571,7 +1571,7 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/code-standardize.yml">code-standardize</a></td>
-    <td>Ajusta imports (isort) e atualiza o grafo de conhecimento (graphify) do repo consumidor.</td>
+    <td>Ordena os imports com o Ruff, formata com o <code>ruff format</code> quando <code>format: true</code>, atualiza o grafo do graphify e comita como o Kings Actions Bot. O repo escolhe os gatilhos: push numa branch onde o bot pode escrever (<code>develop</code>, <code>epic/**</code>) ou PR pronto para a <code>main</code>, quando o commit entra na própria branch do PR antes do merge. PR de fork é pulado.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/app-distribution.yml">app-distribution</a></td>

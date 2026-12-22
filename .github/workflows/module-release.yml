@@ -1,7 +1,6 @@
 name: module-release
 
-# Release of a Python module: runs on a push to `main`, with the version decided by the title of the merged PR, or by
-# hand.
+# Release of a Python module: runs on `main`, on a push (the title of the merged PR decides the version) or by hand.
 #
 # Runs the CI of the commit, reads the release type (or the `release-type` input, in a manual run), creates the tag
 # and the GitHub Release and builds the package from the tag (`python-dist` artifact). With the type `NONE` it ends

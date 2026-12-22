@@ -1,5 +1,11 @@
 name: pr-release
 
+# Opens the release PR: creates the branch `release/X.Y.Z` from the chosen branch and its PR to `main`.
+#
+# The version is the one in the `pyproject.toml` of the chosen branch plus the `bump`; the `pyproject.toml` and the
+# version badge of the README are updated in the release branch. A release branch that already exists is reused
+# without a new bump. The app is published later, when the PR is merged.
+
 on:
   workflow_call:
     inputs:

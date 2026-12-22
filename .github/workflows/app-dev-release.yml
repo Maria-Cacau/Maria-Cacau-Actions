@@ -1,5 +1,11 @@
 name: app-dev-release
 
+# Pre-release of the app from any branch, to validate a build before the merge. Run by hand.
+#
+# Computes the version `X.Y.Z-dev.N`, runs the CI when `ci` is on, builds the Windows executable and the installer
+# (with `installer`), tests the installer and publishes a GitHub pre-release. A red CI or a failed installer test
+# never publishes; `skip-ci` and `skip-installer-test` skip those steps and leave a warning in the release notes.
+
 on:
   workflow_call:
     inputs:

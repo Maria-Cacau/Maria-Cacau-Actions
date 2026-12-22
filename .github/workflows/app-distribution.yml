@@ -1,5 +1,11 @@
 name: app-distribution
 
+# Release of the app: runs on `main`, on a push or by hand, and publishes only when the version in `pyproject.toml` is
+# higher than the latest release.
+#
+# With a new version, runs the CI when `ci` is on, builds the Windows executable and the installer (with `installer`),
+# tests the installer and publishes the GitHub Release. Nothing is published if one of those steps fails.
+
 on:
   workflow_call:
     inputs:

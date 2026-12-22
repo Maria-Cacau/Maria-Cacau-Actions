@@ -79,6 +79,7 @@ jobs:
           version: ${{ steps.version.outputs.version }}
           tag-prefix: ''
           target: ${{ github.sha }}
+          footer: "[Documentação](https://maria-cacau.github.io/Maria-Cacau-Actions/)"
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
 

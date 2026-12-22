@@ -34,7 +34,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 | `.github/workflows/` | Wrappers (`on: workflow_call`) que chamam o workflow de mesmo nome do [KingsActions](https://github.com/Kings-Platform/KingsActions) (`@v2`) com os valores da Maria Cacau. O contrato (inputs, outputs) é o que os repos consumidores usam e não muda |
 | `actions/assets-generate/` | Composite Action que roda o gerador do módulo de assets. Ver [Módulo de assets](#módulo-de-assets) |
 | `actions/docs-check/` | Composite Action da checagem de ajuda do PR do app: regra de labels e build do site. Ver [Pipeline de PR: app](#pipeline-de-pr-app) |
-| `.github/workflows/main.yml`, `pr.yml`, `pipeline.yml` | CI do próprio repo. O `pipeline.yml` é um grafo só, `Verify` (título do PR e auditoria dos workflows) → `Tests` (Bats) → `Result`; o `pr.yml` o chama só em PR pronto para review (em draft nada roda) e o único check a exigir é `pipeline / Result`; o `title-recheck.yml` roda `Verify` de novo quando uma edição do título muda o veredito. A cada merge na `main`, o `main.yml` roda `ci` (o `pipeline.yml`) → `release` (versão pelo título do PR) → `deploy` (move a tag de major) → `deploy / site` (site de referência das actions, no GitHub Pages) |
+| `.github/workflows/main.yml`, `pr.yml`, `pipeline.yml` | CI do próprio repo. O `pipeline.yml` é um grafo só, `Verify` (título do PR e auditoria dos workflows) → `Tests` (Bats) → `Result`; o `pr.yml` o chama só em PR pronto para review (em draft nada roda) e o único check a exigir é `pipeline / Result`; o `title-recheck.yml` roda `Verify` de novo quando uma edição do título muda o veredito. A cada merge na `main`, o `main.yml` roda `ci` (o `pipeline.yml`) → `release` (versão pelo título do PR) → `deploy / tag` (move a tag de major) → `deploy / site` (site de referência das actions, no GitHub Pages) |
 | `zizmor.yml` | Política do zizmor: actions do GitHub e do KingsActions por tag, o resto por hash |
 
 As actions próprias são a `assets-generate` e a `docs-check`: as demais Composite Actions e a lógica de build/release
@@ -1459,7 +1459,7 @@ O colchete do card é opcional. `NONE`, ou a label `no-version` no PR, significa
 CI interno que não muda o consumo). O `pr.yml` bloqueia o PR cujo título não tem tipo nem label e
 reavalia quando o título ou a label mudam.
 
-O merge na `main` dispara o `main.yml` (`ci` → `release` → `deploy`): depois da auditoria dos
+O merge na `main` dispara o `main.yml` (`ci` → `release` → `deploy / tag` → `deploy / site`): depois da auditoria dos
 workflows, o `release` lê o tipo do assunto do commit do squash (o título do PR), calcula a próxima
 versão sobre a última release (tags sem prefixo, `2.9.0`), cria a tag e a GitHub Release como Kings
 Actions Bot, e o `deploy` move a tag de major (`v2`) para o mesmo commit — é por ela que os repos

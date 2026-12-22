@@ -24,20 +24,9 @@ jobs:
     uses: ./.github/workflows/pipeline.yml
 
   # Fica ao lado do pipeline e nunca é check obrigatório: um desenho que falha não pode segurar o merge.
-  flow:
-    name: Workflow flow
+  actions-flow-diff:
     if: ${{ github.event.pull_request.draft != true }}
-    runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      # Fixado num commit até o Actions Atlas ter uma release.
-      - name: Comment the changed workflows
-        uses: Kings-Products/actions-atlas/actions/flow-comment@78047a74f41d59b8cff02e327b0309528610c275
+    uses: Kings-Platform/KingsActions/.github/workflows/actions-flow-diff.yml@v2

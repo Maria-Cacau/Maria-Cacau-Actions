@@ -1,5 +1,10 @@
 name: pr-release
 
+# Abre o PR de release: cria a branch `release/X.Y.Z` a partir da branch escolhida e o PR dela para a `main`.
+#
+# A versão é a última release somada ao `bump`, e o badge de versão do README é atualizado na própria branch. A
+# publicação acontece depois, no merge do PR.
+
 on:
   workflow_call:
     inputs:

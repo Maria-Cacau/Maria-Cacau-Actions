@@ -1,5 +1,10 @@
 name: module-dev-release
 
+# Pre-release de um módulo Python a partir de qualquer branch, para testar o pacote antes do merge. Execução manual.
+#
+# Roda o CI do commit, cria a tag e a GitHub pre-release `X.Y.Z-dev.N` e gera o pacote a partir da tag (artefato
+# `python-dist`). Um CI vermelho nunca publica; `skip-ci` pula essa etapa e deixa um aviso nas notas da release.
+
 on:
   workflow_call:
     inputs:

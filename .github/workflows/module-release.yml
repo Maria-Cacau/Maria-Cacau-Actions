@@ -1,5 +1,10 @@
 name: module-release
 
+# Release de um módulo Python: roda no push na `main` e decide a versão pelo título do PR mergeado.
+#
+# Roda o CI do commit, lê o tipo de release (ou o input `release-type`, numa execução manual), cria a tag e a GitHub
+# Release e gera o pacote a partir da tag (artefato `python-dist`). Quando o tipo é `NONE`, termina verde sem publicar.
+
 on:
   workflow_call:
     inputs:

@@ -1,5 +1,10 @@
 name: app-distribution
 
+# Release do app: roda no push na `main` e só publica quando a versão mudou.
+#
+# Com a versão nova, roda o CI quando `ci` está ligado, gera o executável do Windows e o instalador (com `installer`),
+# testa o instalador e publica a GitHub Release. Nada é publicado se uma dessas etapas falhar.
+
 on:
   workflow_call:
     inputs:

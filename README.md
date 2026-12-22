@@ -1628,11 +1628,11 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/module-pipeline.yml">module-pipeline</a></td>
-    <td>Pipeline de PR de módulo Python com testes de UI num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, busca de segredos, ruff), <code>Tests</code>, <code>Snapshot</code>, <code>Site</code> (opcional) e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-módulo-python">Pipeline de PR de módulo</a>.</td>
+    <td>Pipeline de PR de módulo Python com testes de UI num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, busca de segredos), <code>Tests</code>, <code>Snapshot</code>, <code>Site</code> (opcional) e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-módulo-python">Pipeline de PR de módulo</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/app-pipeline.yml">app-pipeline</a></td>
-    <td>Pipeline de PR do app PyQt num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, busca de segredos, ruff), <code>Tests</code> (compila, importa, smoke e testes no Windows), <code>Docs</code> (ajuda e site de ajuda, só PR para <code>develop</code>) e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-app">Pipeline de PR do app</a>.</td>
+    <td>Pipeline de PR do app PyQt num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, busca de segredos), <code>Tests</code> (compila, importa, smoke e testes no Windows), <code>Docs</code> (ajuda e site de ajuda, só PR para <code>develop</code>) e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-app">Pipeline de PR do app</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/recheck.yml">recheck</a></td>

@@ -1,11 +1,12 @@
 name: main
 
-# Delivery graph: ci -> release -> deploy. The release type travels in the squash commit subject,
+# Delivery graph: ci -> release -> deploy -> site. The release type travels in the squash commit subject,
 # which is the PR title (`[KTK-1][MINOR] Tipo - Área: texto`), so there is no version file to bump.
 #   ci       pipeline.yml (Verify and Tests) on the pushed commit; a failing check never releases.
 #   release  reads the type from the squash subject first and ends green with released=false when
 #            there is nothing to release; otherwise tags the commit and creates the GitHub Release.
 #   deploy   moves the major tag to the new release.
+#   site     publishes the reference site of the actions and workflows on GitHub Pages.
 
 on:
   push:
@@ -108,3 +109,28 @@ jobs:
         uses: Kings-Platform/KingsActions/actions/git/major-tag-move@v2
         with:
           version: ${{ needs.release.outputs.version }}
+
+  # The reference site of the actions and workflows, built from the release tag. It waits for deploy
+  # so the usage snippets point at a major tag that already holds this release.
+  site:
+    name: deploy / site
+    needs: [release, deploy]
+    if: needs.release.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page-url }}
+    steps:
+      - id: site
+        name: site-publish
+        uses: Kings-Platform/KingsActions/actions/site-publish@v2
+        with:
+          tag: ${{ needs.release.outputs.version }}
+          install: https://github.com/Kings-Products/actions-atlas/releases/download/0.1.0/actions_atlas-0.1.0-py3-none-any.whl
+          command: actions-atlas build . -o build/site
+          site-dir: build/site

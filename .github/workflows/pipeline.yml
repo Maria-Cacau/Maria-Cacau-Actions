@@ -1,3 +1,4 @@
+# atlas: repository
 name: pipeline
 
 # Um grafo por PR: Verify (título, auditoria dos workflows) -> Tests -> Result. O Result é o único

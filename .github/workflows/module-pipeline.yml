@@ -1,6 +1,6 @@
 name: module-pipeline
 
-# One graph for a Python module: Verify (PR title, dev dependency check, workflow audit, secret scan) -> Lint (ruff,
+# One graph for a Python module: Verify (PR title, dev dependency check, workflow audit, secret scan, dependency review) -> Lint (ruff,
 # pylint, OpenAPI when the module has a spec) -> Tests; Snapshot, Site (opt-in) and Evidence wait only for Verify -> Result. Tests is the matrix of
 # python-module-ci written out as a job: calling python-module-ci would add its own concurrency group, which
 # cancels a run on any event of the PR, not only on a new commit. Snapshot is the ui-snapshot wrapper, so a
@@ -172,6 +172,15 @@ jobs:
       - name: Secret scan
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' }}
         uses: Kings-Platform/KingsActions/actions/gitleaks@v2
+
+      - name: Dependency review
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+          fail-on-scopes: runtime, development, unknown
+          license-check: false
+          show-patched-versions: true
 
       - id: python
         name: Setup Python

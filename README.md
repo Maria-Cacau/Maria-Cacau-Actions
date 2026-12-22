@@ -34,7 +34,7 @@ vive no [KingsActions](https://github.com/Kings-Platform/KingsActions); aqui fic
 | `.github/workflows/` | Wrappers (`on: workflow_call`) que chamam o workflow de mesmo nome do [KingsActions](https://github.com/Kings-Platform/KingsActions) (`@v2`) com os valores da Maria Cacau. O contrato (inputs, outputs) é o que os repos consumidores usam e não muda |
 | `actions/assets-generate/` | Composite Action que roda o gerador do módulo de assets. Ver [Módulo de assets](#módulo-de-assets) |
 | `actions/docs-check/` | Composite Action da checagem de ajuda do PR do app: regra de labels e build do site. Ver [Pipeline de PR: app](#pipeline-de-pr-app) |
-| `.github/workflows/main.yml`, `pr.yml`, `pipeline.yml` | CI do próprio repo. O `pipeline.yml` é um grafo só, `Verify` (título do PR, auditoria dos workflows e, em PR, `Secret scan`) → `Tests` (Bats) → `Result`; o `pr.yml` o chama só em PR pronto para review (em draft nada roda) e o único check a exigir é `pipeline / Result`; ao lado dele, `actions-flow-diff` (do KingsActions) comenta no PR o desenho dos workflows que mudaram, com o Actions Atlas, e não é obrigatório; o `title-recheck.yml` roda `Verify` de novo quando uma edição do título muda o veredito. A cada merge na `main`, o `main.yml` roda `ci` (o `pipeline.yml`) → `release` (versão pelo título do PR) → `deploy / tag` (move a tag de major) → `deploy / site` (site de referência das actions, no GitHub Pages). O comentário `# atlas: repository` no topo do `pipeline.yml` põe o workflow em "Repository workflows" no site: ele tem `workflow_call`, mas só serve a este repositório |
+| `.github/workflows/main.yml`, `pr.yml`, `pipeline.yml` | CI do próprio repo. O `pipeline.yml` é um grafo só, `Verify` (título do PR, auditoria dos workflows e, em PR, `Secret scan` e `Dependency review`) → `Tests` (Bats) → `Result`; o `pr.yml` o chama só em PR pronto para review (em draft nada roda) e o único check a exigir é `pipeline / Result`; ao lado dele, `actions-flow-diff` (do KingsActions) comenta no PR o desenho dos workflows que mudaram, com o Actions Atlas, e não é obrigatório; o `title-recheck.yml` roda `Verify` de novo quando uma edição do título muda o veredito. A cada merge na `main`, o `main.yml` roda `ci` (o `pipeline.yml`) → `release` (versão pelo título do PR) → `deploy / tag` (move a tag de major) → `deploy / site` (site de referência das actions, no GitHub Pages). O comentário `# atlas: repository` no topo do `pipeline.yml` põe o workflow em "Repository workflows" no site: ele tem `workflow_call`, mas só serve a este repositório |
 | `zizmor.yml` | Política do zizmor: actions do GitHub e do KingsActions por tag, o resto por hash |
 
 As actions próprias são a `assets-generate` e a `docs-check`: as demais Composite Actions e a lógica de build/release
@@ -397,7 +397,7 @@ inputs próprios: ao mudar um, mude os dois.
 
 | Job | Faz | Roda |
 |---|---|---|
-| `Verify` | Título do PR (só com `pr-title: true`), auditoria dos workflows (zizmor, falha em `high`), [`Secret scan`](#secret-scan-vermelho) e, no assets, a checagem de dependência de pré-release. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título, dependência e `Secret scan` só em PR |
+| `Verify` | Título do PR (só com `pr-title: true`), auditoria dos workflows (zizmor, falha em `high`), [`Secret scan`](#secret-scan-vermelho), [`Dependency review`](#dependency-review-vermelho) e, no assets, a checagem de dependência de pré-release. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título, dependência, `Secret scan` e `Dependency review` só em PR |
 | `Docs` | Links relativos e âncoras (lychee, offline) e markdownlint, o `docs-ci` do KingsActions | Depois do `Verify` |
 | `Eval` | O `docs-eval`, informativo por padrão (`fail-on-error: false`) | PR que não é rascunho nem fork, depois de um `Verify` verde |
 | `Assets` | `assets-check` na pasta `resources` | Depois do `Verify` |
@@ -554,6 +554,21 @@ mostra arquivo, linha, commit e regra, sem o valor.
 | Um segredo real | Revogar e gerar outro. Apagar o commit não basta: o valor já ficou público para quem lê o repo |
 | Um valor falso (teste, exemplo) | Comentário `gitleaks:allow` na linha. Se um commit anterior do PR já tem a linha, pôr no `.gitleaksignore` o fingerprint que a anotação mostra |
 
+### `Dependency review` vermelho
+
+O `Verify` de todos os pipelines de PR (e o deste repo) roda a
+[`dependency-review-action`](https://github.com/actions/dependency-review-action). Ela lê só o que o PR
+adiciona ou altera, e só falha com vulnerabilidade `high` ou `critical`, em qualquer escopo (`runtime`,
+`development` ou `unknown`): ferramenta usada só no CI também roda com o token do repo. Exige repositório
+público ou GitHub Advanced Security.
+
+- **Pega:** versão exata (`==`), faixa em que todas as versões são vulneráveis, `package-lock.json`,
+  `uv.lock`, action usada por tag (`@v40` ou `@v40.0.0`)
+- **Não vê:** dependência sem versão, faixa aberta (`>=x`), action fixada por SHA
+
+Vermelho: subir para a versão corrigida que aparece no resumo do job. Alarme falso ou risco aceito não
+tem input: falar com o dono.
+
 ## Pipeline de PR: módulo Python
 
 Um módulo Python com testes de UI (o `MC-DesignSystem`) tem **um** workflow por PR, o `pr.yml` do
@@ -580,7 +595,7 @@ O `recheck`, o `evidence-sweep` e o `evidence` são os mesmos do [pipeline de do
 
 | Job | Faz | Roda |
 |---|---|---|
-| `Verify` | Título do PR (só com `pr-title: true`), dependência de pré-release no `pyproject.toml` (PR para `main` ou `release/*`), auditoria dos workflows (zizmor, falha em `high`), [`Secret scan`](#secret-scan-vermelho). Só as regras do PR: o código é do `Lint`. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título, dependência e `Secret scan` só em PR |
+| `Verify` | Título do PR (só com `pr-title: true`), dependência de pré-release no `pyproject.toml` (PR para `main` ou `release/*`), auditoria dos workflows (zizmor, falha em `high`), [`Secret scan`](#secret-scan-vermelho), [`Dependency review`](#dependency-review-vermelho). Só as regras do PR: o código é do `Lint`. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título, dependência, `Secret scan` e `Dependency review` só em PR |
 | `Lint` | No `ubuntu-latest`: `ruff check .`, `ruff format --check .` e, se o repositório tem `pylintrc.toml` na raiz, `pylint --rcfile pylintrc.toml --recursive=y <pylint-target>`. Todos bloqueiam e todos sempre rodam, então uma execução lista os problemas de ambas as ferramentas. Sem o `pylintrc.toml` o pylint é pulado, com um aviso (o módulo ainda não adotou). As duas só leem o código: instala a ferramenta, não o projeto | Depois do `Verify`; roda também em rascunho |
 | `Tests` | Em cada perna da matriz (`os` × `python-versions`): compila, roda os testes (`qt` opcional) e, só na primeira perna, builda o pacote sem publicar. É o que o `module-ci` rodava, menos o ruff | Depois do `Lint`: um `Lint` vermelho não gasta o runner dos testes |
 | `Snapshot` | O wrapper [`ui-snapshot`](#testes-de-ui-snapshots) no runner Windows: compara as imagens com os baselines, commita as novas como bot e pede aceite para as alteradas | PR, depois do `Verify`; roda também em rascunho |
@@ -844,7 +859,7 @@ flowchart LR
 
 | Job | Faz | Roda |
 |---|---|---|
-| `Verify` | Título do PR (só com `pr-title: true`), dependência de pré-release no `pyproject.toml` (PR para `main` ou `release/*`), auditoria dos workflows (zizmor, falha em `high`), [`Secret scan`](#secret-scan-vermelho). Só as regras do PR: o código é do `Lint`. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título, dependência e `Secret scan` só em PR |
+| `Verify` | Título do PR (só com `pr-title: true`), dependência de pré-release no `pyproject.toml` (PR para `main` ou `release/*`), auditoria dos workflows (zizmor, falha em `high`), [`Secret scan`](#secret-scan-vermelho), [`Dependency review`](#dependency-review-vermelho). Só as regras do PR: o código é do `Lint`. Todo passo roda depois do checkout, então uma execução lista todos os problemas | Sempre; título, dependência, `Secret scan` e `Dependency review` só em PR |
 | `Lint` | No `ubuntu-latest`: `ruff check` no pacote (com `ruff: true`) e, se o repositório tem `pylintrc.toml` na raiz, `pylint --rcfile pylintrc.toml <pacote>`. Os dois bloqueiam e os dois sempre rodam, então uma execução lista os problemas de ambos. Sem o `pylintrc.toml` o pylint é pulado, com um aviso. As duas ferramentas só leem o código (as regras do pylint são `duplicate-code`, `unreachable` e `redefined-outer-name`, que não resolvem imports): instala a ferramenta, não o app nem as dependências dele | Depois do `Verify`; roda também em rascunho |
 | `Tests` | No `windows-2025`, do mais barato ao mais caro, parando no primeiro que falha: instala o projeto, compila o pacote, importa todos os módulos, smoke tests e testes unitários, e então a [trava de cobertura](#trava-de-cobertura). É o `pyqt-app-ci` sem o ruff; smoke e testes são pulados, com aviso, enquanto a pasta não existe | Depois do `Lint`: um `Lint` vermelho não gasta o runner do Windows; roda também em rascunho |
 | `Docs` | Ajuda do app, no `ubuntu-latest`: a [regra de labels](#ajuda-do-pr-docs) e o build do site de ajuda. Os dois rodam sempre, então uma execução lista os dois problemas | PR com base `develop`, depois do `Verify`; roda também em rascunho |
@@ -1533,7 +1548,7 @@ O `main.yml` deste repo usa `secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY` direto: no `
 ## Validação
 
 Todo PR pronto para review roda o [`pr.yml`](.github/workflows/pr.yml), que chama o [`pipeline.yml`](.github/workflows/pipeline.yml): auditoria de segurança dos workflows com
-[zizmor](https://docs.zizmor.sh) (passo do `Verify`, falha em severidade `high`) e, no mesmo job, o [`Secret scan`](#secret-scan-vermelho) nos commits do PR. Localmente:
+[zizmor](https://docs.zizmor.sh) (passo do `Verify`, falha em severidade `high`) e, no mesmo job, o [`Secret scan`](#secret-scan-vermelho) nos commits do PR e o [`Dependency review`](#dependency-review-vermelho) no que o PR adiciona. Localmente:
 
 ```bash
 actionlint
@@ -1620,19 +1635,19 @@ Cada um chama o workflow do [KingsActions](https://github.com/Kings-Platform/Kin
   </tr>
   <tr>
     <td><a href=".github/workflows/docs-pipeline.yml">docs-pipeline</a></td>
-    <td>Pipeline de PR de repositório de docs num workflow só: <code>Verify</code> (título, auditoria, busca de segredos), <code>Docs</code> (links e markdownlint), <code>Eval</code> e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-docs-e-assets">Pipeline de PR</a>.</td>
+    <td>Pipeline de PR de repositório de docs num workflow só: <code>Verify</code> (título, auditoria, busca de segredos, revisão de dependências), <code>Docs</code> (links e markdownlint), <code>Eval</code> e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-docs-e-assets">Pipeline de PR</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/assets-pipeline.yml">assets-pipeline</a></td>
-    <td>Pipeline de PR de módulo de assets num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, busca de segredos), <code>Assets</code>, <code>Python</code> e <code>Evidence</code> em paralelo e <code>Result</code>. Ver <a href="#pipeline-de-pr-docs-e-assets">Pipeline de PR</a>.</td>
+    <td>Pipeline de PR de módulo de assets num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, busca de segredos, revisão de dependências), <code>Assets</code>, <code>Python</code> e <code>Evidence</code> em paralelo e <code>Result</code>. Ver <a href="#pipeline-de-pr-docs-e-assets">Pipeline de PR</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/module-pipeline.yml">module-pipeline</a></td>
-    <td>Pipeline de PR de módulo Python com testes de UI num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, busca de segredos), <code>Tests</code>, <code>Snapshot</code>, <code>Site</code> (opcional) e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-módulo-python">Pipeline de PR de módulo</a>.</td>
+    <td>Pipeline de PR de módulo Python com testes de UI num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, busca de segredos, revisão de dependências), <code>Tests</code>, <code>Snapshot</code>, <code>Site</code> (opcional) e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-módulo-python">Pipeline de PR de módulo</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/app-pipeline.yml">app-pipeline</a></td>
-    <td>Pipeline de PR do app PyQt num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, busca de segredos), <code>Tests</code> (compila, importa, smoke e testes no Windows), <code>Docs</code> (ajuda e site de ajuda, só PR para <code>develop</code>) e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-app">Pipeline de PR do app</a>.</td>
+    <td>Pipeline de PR do app PyQt num workflow só: <code>Verify</code> (título, dependência de pré-release, auditoria, busca de segredos, revisão de dependências), <code>Tests</code> (compila, importa, smoke e testes no Windows), <code>Docs</code> (ajuda e site de ajuda, só PR para <code>develop</code>) e <code>Evidence</code> em paralelo e <code>Result</code>, o único check a exigir. Ver <a href="#pipeline-de-pr-app">Pipeline de PR do app</a>.</td>
   </tr>
   <tr>
     <td><a href=".github/workflows/recheck.yml">recheck</a></td>

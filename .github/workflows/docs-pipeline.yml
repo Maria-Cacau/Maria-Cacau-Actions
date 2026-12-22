@@ -1,6 +1,6 @@
 name: docs-pipeline
 
-# One graph for a docs repository: Verify (PR title, workflow audit, secret scan) -> Eval and Evidence in
+# One graph for a docs repository: Verify (PR title, workflow audit, secret scan, dependency review) -> Eval and Evidence in
 # parallel -> Result. Docs (links and markdownlint) runs beside Verify: KingsActions has no action
 # for those two checks, only the docs-ci reusable workflow, so it stays a job instead of copying it.
 # Result is the one job to require: it is green only when every job before it succeeded.
@@ -121,6 +121,15 @@ jobs:
       - name: Secret scan
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' }}
         uses: Kings-Platform/KingsActions/actions/gitleaks@v2
+
+      - name: Dependency review
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+          fail-on-scopes: runtime, development, unknown
+          license-check: false
+          show-patched-versions: true
 
   docs:
     name: Docs

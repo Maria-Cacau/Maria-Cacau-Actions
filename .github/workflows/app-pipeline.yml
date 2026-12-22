@@ -1,6 +1,6 @@
 name: app-pipeline
 
-# One graph for the PyQt app: Verify (PR title, dev dependency check, workflow audit, secret scan) -> Lint (ruff, pylint)
+# One graph for the PyQt app: Verify (PR title, dev dependency check, workflow audit, secret scan, dependency review) -> Lint (ruff, pylint)
 # -> Tests; Docs (PRs into develop) and Evidence wait only for Verify -> Result. Tests is pyqt-app-ci written
 # out as a job, minus the ruff, plus the coverage gate: calling pyqt-app-ci would add its own concurrency group, which cancels a run on
 # any event of the PR, not only on a new commit, and its ruff step would run a second time. Result is the one
@@ -136,6 +136,15 @@ jobs:
       - name: Secret scan
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' }}
         uses: Kings-Platform/KingsActions/actions/gitleaks@v2
+
+      - name: Dependency review
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+          fail-on-scopes: runtime, development, unknown
+          license-check: false
+          show-patched-versions: true
 
       - id: python
         name: Setup Python

@@ -563,11 +563,12 @@ adiciona ou altera, e só falha com vulnerabilidade `high` ou `critical`, em qua
 público ou GitHub Advanced Security.
 
 - **Pega:** versão exata (`==`), faixa em que todas as versões são vulneráveis, `package-lock.json`,
-  `uv.lock`, action usada por tag (`@v40` ou `@v40.0.0`)
-- **Não vê:** dependência sem versão, faixa aberta (`>=x`), action fixada por SHA
+  `uv.lock`, action usada por tag exata (`@v40.0.0`) ou por tag major em que todas as versões são vulneráveis
+- **Não vê:** dependência sem versão, faixa aberta (`>=x`), action fixada por SHA, tag major (`@v4`) em que
+  só parte das versões é vulnerável
 
-Vermelho: subir para a versão corrigida que aparece no resumo do job. Alarme falso ou risco aceito não
-tem input: falar com o dono.
+Vermelho: subir para a versão corrigida que aparece no resumo do job. Se o log mostra erro da API, e não uma
+vulnerabilidade, rodar o job de novo. Alarme falso ou risco aceito não tem input: falar com o dono.
 
 ## Pipeline de PR: módulo Python
 

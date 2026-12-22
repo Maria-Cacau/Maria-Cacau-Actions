@@ -52,6 +52,8 @@ jobs:
           fail-on-severity: high
           fail-on-scopes: runtime, development, unknown
           license-check: false
+          # The scorecard asks a third-party service, whose failure would fail the PR.
+          show-openssf-scorecard: false
           show-patched-versions: true
 
   # Testes Bats e unittest dos scripts por trás das Composite Actions em actions/.

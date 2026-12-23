@@ -580,9 +580,13 @@ KingsActions limita os `pip install` do job às versões do lock. Sem o arquivo 
 |---|---|
 | `Tests` do `module-pipeline` e do `app-pipeline`, `Python` do `assets-pipeline` e do `assets-ci` | Sim |
 | `Lint` | Não: a versão da ferramenta é a do input |
-| Snapshot, site, dev release, release e build do app | Ainda não: instalam dentro de workflows do KingsActions |
+| Snapshot, site, dev release e release de módulo, distribuição do app | Ainda não: instalam dentro de workflows do KingsActions |
+| `Docs` do `app-pipeline`, `app-regression` | Não: usam o `requirements` próprio de cada um |
+| Geração do pacote no `assets-release` | Não: usa as versões fixadas no `assets-generate` e no build |
 
-- **`python-lock` vermelho:** o `pyproject.toml` mudou e o lock não. Rodar `uv lock` e commitar o `uv.lock`
+- **Pacote fora do lock, ou que o lock busca do git:** instala sem limite
+- **`python-lock` vermelho:** a mensagem do passo diz a causa. A mais comum é o `pyproject.toml` ter mudado e o lock
+  não: rodar `uv lock` e commitar o `uv.lock`
 - **`ResolutionImpossible` num passo de ferramenta:** o lock tem outra versão de uma ferramenta que o CI fixa
   (ex.: `build`). Deixar as duas iguais
 

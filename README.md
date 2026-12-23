@@ -2,7 +2,7 @@
 
 [![Release](https://img.shields.io/badge/release-v3-orange)](https://github.com/Maria-Cacau/Maria-Cacau-Actions/releases)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
-[![Documentation](https://img.shields.io/badge/documentation-Actions_Atlas-8250df)](https://maria-cacau.github.io/Maria-Cacau-Actions/)
+[![Documentation](https://img.shields.io/badge/GitHub_Pages-documentation-8250df?logo=githubpages&logoColor=white)](https://maria-cacau.github.io/Maria-Cacau-Actions/)
 [![License](https://img.shields.io/badge/license-GPL--3.0-brightgreen)](./LICENSE)
 
 CI dos repositórios da [Maria Cacau](https://github.com/Maria-Cacau): workflows prontos para validar PRs,

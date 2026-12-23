@@ -1,6 +1,8 @@
 # Maria-Cacau-Actions — instruções para IA
 
-Wrappers finos dos workflows de CI da organização Maria Cacau. O que cada um faz está no [README.md](README.md).
+Wrappers finos dos workflows de CI da organização Maria Cacau. O que cada um faz
+está no [guia da CI](https://github.com/Maria-Cacau/Maria-Cacau-Docs/blob/main/ci/README.md); os
+inputs, no [catálogo](https://maria-cacau.github.io/Maria-Cacau-Actions/).
 
 ## Regras do repo
 
@@ -20,7 +22,7 @@ Wrappers finos dos workflows de CI da organização Maria Cacau. O que cada um f
 
 A versão sai do título do PR (`[KTK-n][MAJOR|MINOR|PATCH|NONE] Tipo: texto`, ou a label `no-version`) e o merge é
 sempre squash, com o título do PR como assunto do commit. Depois do merge, o `main.yml` cria a tag e a release e move
-a tag de major (`v2`). Detalhes na seção "Versionamento" do README.
+a tag de major (`v3`). Detalhes, validação local e testes: [manutenção](https://github.com/Maria-Cacau/Maria-Cacau-Docs/blob/main/ci/manutencao.md).
 
 ## Autoria
 

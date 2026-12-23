@@ -1,8 +1,8 @@
 name: ui-snapshot
 
 # Compara os snapshots dos testes de UI do PR com os baselines versionados. Os comandos são montados
-# aqui a partir dos inputs e executados pelo workflow de mesmo nome do KingsActions. Ver README,
-# "Testes de UI (snapshots)".
+# aqui a partir dos inputs e executados pelo workflow de mesmo nome do KingsActions. Detalhes:
+# https://github.com/Maria-Cacau/Maria-Cacau-Docs/blob/main/ci/snapshots.md
 
 on:
   workflow_call:

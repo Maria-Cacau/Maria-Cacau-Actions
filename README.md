@@ -61,8 +61,8 @@ Repositório novo segue o
 
 ## O que tem aqui
 
-Um pipeline de PR e um de release para cada tipo de repositório: módulo Python, assets, app e docs. Também há workflows
-para snapshots, wiki, evidências e sincronização de branches.
+Um pipeline de PR para cada tipo de repositório (módulo Python, assets, app e docs) e um de release para módulo, assets
+e app. Também há workflows para snapshots, wiki, evidências e sincronização de branches.
 
 A lista completa, com inputs e exemplos, está no [catálogo](https://maria-cacau.github.io/Maria-Cacau-Actions/).
 

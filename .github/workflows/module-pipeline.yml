@@ -300,6 +300,10 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      # Without a uv.lock in the repository this does nothing. With one, every pip install below uses its versions.
+      - name: python-lock
+        uses: Kings-Platform/KingsActions/actions/python-lock@v2
+
       - uses: Kings-Platform/KingsActions/actions/python-unit-test@v2
         with:
           python-version: ${{ matrix.python-version }}

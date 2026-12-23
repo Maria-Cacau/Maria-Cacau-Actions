@@ -167,6 +167,11 @@ jobs:
           python-version: ${{ inputs.python-version }}
           requirements: ${{ inputs.requirements }}
 
+      # Without a uv.lock in the repository this does nothing. With one, every pip install below uses its versions.
+      # After the generation, which has its own pinned requirements and sets up Python.
+      - name: python-lock
+        uses: Kings-Platform/KingsActions/actions/python-lock@v2
+
       - name: python-unit-test
         uses: Kings-Platform/KingsActions/actions/python-unit-test@v2
         with:

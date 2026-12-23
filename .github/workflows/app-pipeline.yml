@@ -247,6 +247,10 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
+      # Without a uv.lock in the repository this does nothing. With one, every pip install below uses its versions.
+      - name: Lock the versions (only with a uv.lock)
+        uses: Kings-Platform/KingsActions/actions/python-lock@v2
+
       - name: Install the project
         run: python -m pip install -e "$INSTALL"
         shell: bash

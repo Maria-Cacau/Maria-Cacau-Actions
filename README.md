@@ -580,8 +580,9 @@ KingsActions limita os `pip install` do job às versões do lock. Sem o arquivo 
 |---|---|
 | `Tests` do `module-pipeline` e do `app-pipeline`, `Python` do `assets-pipeline` e do `assets-ci` | Sim |
 | `Lint` | Não: a versão da ferramenta é a do input |
-| Snapshot, site, dev release e release de módulo, distribuição do app | Ainda não: instalam dentro de workflows do KingsActions |
-| `Docs` do `app-pipeline`, `app-regression` | Não: usam o `requirements` próprio de cada um |
+| Snapshot, site, dev release e release de módulo, dev release e distribuição do app | Ainda não: instalam dentro de workflows do KingsActions |
+| Build do instalador no `app-regression` | Ainda não: instala do `pyproject.toml` |
+| `Docs` do `app-pipeline`, motor de testes do `app-regression` | Não: usam o `requirements` próprio de cada um |
 | Geração do pacote no `assets-release` | Não: usa as versões fixadas no `assets-generate` e no build |
 
 - **Pacote fora do lock, ou que o lock busca do git:** instala sem limite

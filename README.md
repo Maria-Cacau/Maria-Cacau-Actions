@@ -2,6 +2,7 @@
 
 [![Release](https://img.shields.io/badge/release-v3-orange)](https://github.com/Maria-Cacau/Maria-Cacau-Actions/releases)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
+[![Documentation](https://img.shields.io/badge/documentation-Actions_Atlas-8250df)](https://maria-cacau.github.io/Maria-Cacau-Actions/)
 [![License](https://img.shields.io/badge/license-GPL--3.0-brightgreen)](./LICENSE)
 
 CI dos repositórios da [Maria Cacau](https://github.com/Maria-Cacau): workflows prontos para validar PRs,
@@ -21,8 +22,10 @@ publicar versões e sincronizar wiki e branches. Cada um chama o
 
 ## Requisitos
 
-- O arquivo [`zizmor.yml`](./zizmor.yml) na raiz do repositório que vai usar
-- O secret `NOTION_EVIDENCE_TOKEN`, que já é da organização
+| Requisito | Onde fica |
+|---|---|
+| Arquivo [`zizmor.yml`](./zizmor.yml) | Na raiz do repositório que vai usar |
+| Secret `NOTION_EVIDENCE_TOKEN` | Na organização, já configurado |
 
 ## Uso rápido
 
@@ -58,12 +61,10 @@ Repositório novo segue o
 
 ## O que tem aqui
 
-| Para | PR | Versão |
-|---|---|---|
-| Módulo Python | [module-pipeline](https://maria-cacau.github.io/Maria-Cacau-Actions/workflows/module-pipeline.html) | [module-release](https://maria-cacau.github.io/Maria-Cacau-Actions/workflows/module-release.html) |
-| Assets | [assets-pipeline](https://maria-cacau.github.io/Maria-Cacau-Actions/workflows/assets-pipeline.html) | [assets-release](https://maria-cacau.github.io/Maria-Cacau-Actions/workflows/assets-release.html) |
-| App | [app-pipeline](https://maria-cacau.github.io/Maria-Cacau-Actions/workflows/app-pipeline.html) | [app-distribution](https://maria-cacau.github.io/Maria-Cacau-Actions/workflows/app-distribution.html) |
-| Docs | [docs-pipeline](https://maria-cacau.github.io/Maria-Cacau-Actions/workflows/docs-pipeline.html) | — |
+Um pipeline de PR e um de release para cada tipo de repositório: módulo Python, assets, app e docs. Também há workflows
+para snapshots, wiki, evidências e sincronização de branches.
+
+A lista completa, com inputs e exemplos, está no [catálogo](https://maria-cacau.github.io/Maria-Cacau-Actions/).
 
 ## Documentação
 

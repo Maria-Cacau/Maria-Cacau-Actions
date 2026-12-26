@@ -33,6 +33,8 @@ jobs:
           private-key: ${{ secrets.actions-bot-private-key }}
           permission-pull-requests: write
           permission-contents: write
+          # A merge that combines workflow files changed on both sides is refused without it.
+          permission-workflows: write
 
       - name: Self-update
         if: ${{ env.HAS_KEY == 'true' }}

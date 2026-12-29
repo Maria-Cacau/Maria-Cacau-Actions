@@ -34,6 +34,8 @@ jobs:
           title: ${{ github.event.pull_request.title }}
           live-title: 'true'
           pr-number: ${{ github.event.pull_request.number }}
+          # Só o merge nestas branches gera versão: PR para qualquer outra não precisa de tipo.
+          version-branches: main
 
       - name: Workflow audit
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}

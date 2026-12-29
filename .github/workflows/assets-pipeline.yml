@@ -9,7 +9,7 @@ on:
   workflow_call:
     inputs:
       pr-title:
-        description: "'true' também exige o tipo de release no título do PR para a branch padrão (ex.: [KTK-1][MINOR] Título); nas outras bases ele não é cobrado"
+        description: "'true' também exige o tipo de release no título do PR para a main (ex.: [KTK-1][MINOR] Título); nas outras bases ele não é cobrado"
         required: false
         type: boolean
         default: false
@@ -88,14 +88,15 @@ jobs:
           persist-credentials: false
 
       # The step name is read by the pr-title-recheck action to tell a title failure from the others.
-      # Only a PR into the default branch makes a version: elsewhere the release type is not asked for.
+      # Only a merge into main makes a version: a PR into any other branch needs no release type.
       - name: PR title
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' && inputs.pr-title && github.base_ref == github.event.repository.default_branch }}
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' && inputs.pr-title }}
         uses: Kings-Platform/KingsActions/actions/pr-title-check@v2
         with:
           title: ${{ github.event.pull_request.title }}
           live-title: 'true'
           pr-number: ${{ github.event.pull_request.number }}
+          version-branches: main
 
       - name: Setup Python
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' && inputs.dev-dependency-check }}

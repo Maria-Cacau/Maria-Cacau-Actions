@@ -1,8 +1,8 @@
 name: recheck
 
-# Re-runs the pipeline's `Verify` when a title edit changes its verdict, its `Evidence` job when
-# a description edit changes the evidence verdict and its `Docs` job when adding or removing the
-# `enhancement` or `no-docs` label; the checks are not repeated. Never a required
+# Re-runs the pipeline's `Verify` when an edit of the title or of the base branch changes its verdict,
+# its `Evidence` job when a description edit changes the evidence verdict and its `Docs` job when adding
+# or removing the `enhancement` or `no-docs` label; the checks are not repeated. Never a required
 # check. The evidence values are the ones of evidence.yml and must match it.
 
 on:
@@ -35,6 +35,8 @@ jobs:
     uses: Kings-Platform/KingsActions/.github/workflows/pr-title-recheck.yml@v2
     with:
       workflow: ${{ inputs.workflow }}
+      # The same list as the title check of the pipelines.
+      version-branches: main
       data-source-id: 4328775d-8565-8116-b46a-000bc84f5010
       rerun-workflow: ${{ inputs.rerun-workflow }}
       rerun-job: Evidence

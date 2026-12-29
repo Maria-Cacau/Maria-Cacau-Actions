@@ -17,3 +17,5 @@ jobs:
       pull-requests: read
     with:
       workflow: pr.yml
+      # A mesma lista da verificação no pipeline.
+      version-branches: main

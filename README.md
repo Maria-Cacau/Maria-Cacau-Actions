@@ -1,6 +1,7 @@
 # Maria-Cacau-Actions
 
 [![Release](https://img.shields.io/badge/release-v3-orange)](https://github.com/Maria-Cacau/Maria-Cacau-Actions/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/Maria-Cacau/Maria-Cacau-Actions/main.yml?branch=main&event=push&label=CI)](https://github.com/Maria-Cacau/Maria-Cacau-Actions/actions/workflows/main.yml?query=branch%3Amain)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
 [![Documentation](https://img.shields.io/badge/GitHub_Pages-documentation-8250df?logo=githubpages&logoColor=white)](https://maria-cacau.github.io/Maria-Cacau-Actions/)
 [![License](https://img.shields.io/badge/license-GPL--3.0-brightgreen)](./LICENSE)

@@ -62,6 +62,11 @@ on:
         required: false
         type: string
         default: release-evidence
+      report-environment:
+        description: Environment, in the calling repository, that lists the report of each regression. GitHub creates it on the first run; it must have no reviewers
+        required: false
+        type: string
+        default: regression-report
       notion-data-source:
         description: Id of the Notion data source with the test cases
         required: false
@@ -139,6 +144,11 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+    # Only for the link: GitHub shows the report in the box of this job, also when it fails, and the environment
+    # keeps one entry per regression. It needs no reviewers; the approval is the environment of the Approval job.
+    environment:
+      name: ${{ inputs.report-environment }}
+      url: ${{ steps.report.outputs.artifact-url }}
     env:
       REPORT: evidencias-regressao-${{ needs.scenarios.outputs.version }}-${{ github.run_number }}.html
     defaults:

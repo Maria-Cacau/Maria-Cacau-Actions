@@ -4,12 +4,35 @@ description: >
   job: builds it from the release tag, once the wiki of that merge is published. It never enables Pages:
   while it is off, the check step fails and says what to turn on. The calling job needs contents: read,
   pull-requests: read, pages: write, id-token: write, the github-pages environment, and a Windows runner
-  (windows-2025) so the images the site draws use the same fonts as the snapshots.
+  (windows-2025) so the images the site draws use the same fonts as the snapshots. With `versions`, each release keeps
+  its own site (`site.zip`) and the site has a folder per version; the calling job then needs contents: write.
 
 inputs:
   tag:
-    description: Output `tag` do job de release
-    required: true
+    description: >
+      Output `tag` do job de release. Só pode ficar vazio com `versions`: publica de novo as versões já guardadas nas
+      releases, sem gerar o site
+    required: false
+    default: ''
+  versions:
+    description: Quantas versões (X.Y) o site mostra, as mais novas. Vazio = só a que foi gerada agora
+    required: false
+    default: ''
+  pinned-versions:
+    description: Versões (X.Y, separadas por espaço ou vírgula) que ficam no ar além das mais novas
+    required: false
+    default: ''
+  ref:
+    description: >
+      Com `versions` e `tag`: branch ou commit de onde o site é gerado, para refazer o site de uma release que já saiu
+    required: false
+    default: ''
+  wiki-date:
+    description: >
+      Data e hora da wiki usada na geração, com o fuso (ex.: 2026-12-15T00:38:00-03:00; sem fuso = UTC), para refazer o
+      site de uma release que já saiu
+    required: false
+    default: ''
 
 outputs:
   page-url:
@@ -23,6 +46,10 @@ runs:
       uses: Kings-Platform/KingsActions/actions/site-publish@v2
       with:
         tag: ${{ inputs.tag }}
+        ref: ${{ inputs.ref }}
+        versions: ${{ inputs.versions }}
+        pinned-versions: ${{ inputs.pinned-versions }}
+        wiki-date: ${{ inputs.wiki-date }}
         # The same values as the Site job of module-pipeline.
         install: -e ".[docs]"
         command: python -m docs_site
